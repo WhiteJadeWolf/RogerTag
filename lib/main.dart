@@ -2,6 +2,8 @@ import 'dart:math';
 import 'package:flutter/material.dart';
 import 'scanner_screen.dart';
 import 'package:url_launcher/url_launcher.dart';
+import 'dart:convert';
+import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
   runApp(const RogerTagApp());
@@ -49,6 +51,14 @@ class _LookupScreenState extends State<LookupScreen> {
 
   Map<String, String>? _result;
   String _statusMessage = 'Scan a code or try typing #A4K9 or #72PW';
+
+  static const String _storageKey = 'rogertag_saved_tags';
+
+  @override
+  void initState() {
+    super.initState();
+    _loadTags();
+  }
 
   String _generateCode() {
     String code;
@@ -103,6 +113,25 @@ class _LookupScreenState extends State<LookupScreen> {
         _statusMessage = 'No tag found for "$code"';
       }
     });
+  }
+
+  Future<void> _loadTags() async {
+    final prefs = await SharedPreferences.getInstance();
+    final raw = prefs.getString(_storageKey);
+    if (raw == null) return;
+
+    final decoded = jsonDecode(raw) as Map<String, dynamic>;
+    setState(() {
+      _tags.clear();
+      decoded.forEach((key, value) {
+        _tags[key] = Map<String, String>.from(value as Map);
+      });
+    });
+  }
+
+  Future<void> _saveTags() async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(_storageKey, jsonEncode(_tags));
   }
 
   Future<void> _openUrl(String rawUrl) async {
@@ -178,6 +207,7 @@ class _LookupScreenState extends State<LookupScreen> {
                 _controller.text = newCode;
                 _lookupCode(newCode);
               });
+              _saveTags();
               Navigator.pop(context);
 
               ScaffoldMessenger.of(this.context).showSnackBar(
