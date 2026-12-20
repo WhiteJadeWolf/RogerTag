@@ -1,9 +1,9 @@
+import 'dart:convert';
 import 'dart:math';
 import 'package:flutter/material.dart';
-import 'scanner_screen.dart';
-import 'package:url_launcher/url_launcher.dart';
-import 'dart:convert';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:url_launcher/url_launcher.dart';
+import 'scanner_screen.dart';
 
 void main() {
   runApp(const RogerTagApp());
@@ -23,6 +23,111 @@ class RogerTagApp extends StatelessWidget {
   }
 }
 
+class MediaItem {
+  final String type; // 'link', 'video', 'document', 'note'
+  final String label;
+  final String value;
+
+  const MediaItem({
+    required this.type,
+    required this.label,
+    required this.value,
+  });
+
+  Map<String, dynamic> toJson() => {
+    'type': type,
+    'label': label,
+    'value': value,
+  };
+
+  factory MediaItem.fromJson(Map<String, dynamic> json) => MediaItem(
+    type: json['type'] as String? ?? 'link',
+    label: json['label'] as String? ?? '',
+    value: json['value'] as String? ?? '',
+  );
+}
+
+class RogerTag {
+  final String code;
+  final String title;
+  final List<MediaItem> items;
+
+  RogerTag({required this.code, required this.title, required this.items});
+
+  Map<String, dynamic> toJson() => {
+    'title': title,
+    'items': items.map((item) => item.toJson()).toList(),
+  };
+
+  factory RogerTag.fromJson(String code, Map<String, dynamic> json) {
+    // Auto-migrate legacy single-URL format {'title': ..., 'url': ...}
+    if (json.containsKey('url') && !json.containsKey('items')) {
+      return RogerTag(
+        code: code,
+        title: json['title'] as String? ?? 'Untitled Tag',
+        items: [
+          MediaItem(
+            type: 'link',
+            label: 'Saved Link',
+            value: json['url'] as String? ?? '',
+          ),
+        ],
+      );
+    }
+
+    final rawItems = (json['items'] as List<dynamic>? ?? []);
+    return RogerTag(
+      code: code,
+      title: json['title'] as String? ?? 'Untitled Tag',
+      items: rawItems
+          .map((e) => MediaItem.fromJson(Map<String, dynamic>.from(e as Map)))
+          .toList(),
+    );
+  }
+}
+
+IconData iconForMediaType(String type) {
+  switch (type) {
+    case 'video':
+      return Icons.play_circle_outline;
+    case 'document':
+      return Icons.description_outlined;
+    case 'note':
+      return Icons.sticky_note_2_outlined;
+    default:
+      return Icons.link;
+  }
+}
+
+String labelForMediaType(String type) {
+  switch (type) {
+    case 'video':
+      return 'Video';
+    case 'document':
+      return 'Document';
+    case 'note':
+      return 'Note';
+    default:
+      return 'Link';
+  }
+}
+
+Future<void> openExternalUrl(BuildContext context, String rawUrl) async {
+  final formatted =
+      rawUrl.startsWith('http://') || rawUrl.startsWith('https://')
+      ? rawUrl
+      : 'https://$rawUrl';
+  final uri = Uri.tryParse(formatted);
+  if (uri == null) return;
+
+  final opened = await launchUrl(uri, mode: LaunchMode.externalApplication);
+  if (!opened && context.mounted) {
+    ScaffoldMessenger.of(
+      context,
+    ).showSnackBar(SnackBar(content: Text('Could not open $formatted')));
+  }
+}
+
 class LookupScreen extends StatefulWidget {
   const LookupScreen({super.key});
 
@@ -34,30 +139,52 @@ class _LookupScreenState extends State<LookupScreen> {
   final TextEditingController _controller = TextEditingController();
   final Random _random = Random();
 
-  // Your exact spec: 19 letters + 7 digits = 26 chars (26^4 = 456,976 combinations)
   static const String _safeChars = 'ABCDEFGHJKMNPQRTWXY2346789';
+  static const String _storageKey = 'rogertag_saved_tags';
 
-  // Temporary in-memory "database" updated to 4-char codes
-  final Map<String, Map<String, String>> _tags = {
-    '#A4K9': {
-      'title': 'Lecture Video: Backpropagation',
-      'url': 'https://www.youtube.com/watch?v=Ilg3gGewQ5U',
-    },
-    '#72PW': {
-      'title': 'Markdown Cheat Sheet',
-      'url': 'https://www.markdownguide.org/cheat-sheet/',
-    },
+  final Map<String, RogerTag> _tags = {
+    '#A4K9': RogerTag(
+      code: '#A4K9',
+      title: 'Lecture: Backpropagation',
+      items: [
+        const MediaItem(
+          type: 'video',
+          label: '3Blue1Brown Backprop',
+          value: 'https://www.youtube.com/watch?v=Ilg3gGewQ5U',
+        ),
+        const MediaItem(
+          type: 'note',
+          label: 'Core intuition',
+          value: 'Chain rule propagates gradients backwards layer by layer.',
+        ),
+      ],
+    ),
+    '#72PW': RogerTag(
+      code: '#72PW',
+      title: 'Markdown Reference',
+      items: [
+        const MediaItem(
+          type: 'document',
+          label: 'Cheat Sheet',
+          value: 'https://www.markdownguide.org/cheat-sheet/',
+        ),
+      ],
+    ),
   };
 
-  Map<String, String>? _result;
-  String _statusMessage = 'Scan a code or try typing #A4K9 or #72PW';
-
-  static const String _storageKey = 'rogertag_saved_tags';
+  RogerTag? _result;
+  String _statusMessage = 'Scan a code, type one, or pick a saved tag below';
 
   @override
   void initState() {
     super.initState();
     _loadTags();
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
   }
 
   String _generateCode() {
@@ -72,10 +199,10 @@ class _LookupScreenState extends State<LookupScreen> {
     return code;
   }
 
-  /// finds an exact match, or a single-character-off match (distance == 1)
   String? _findBestTagMatch(String scanned) {
     final upper = scanned.trim().toUpperCase();
     if (_tags.containsKey(upper)) return upper;
+
     String? bestMatch;
     int matches = 0;
     for (final key in _tags.keys) {
@@ -90,7 +217,6 @@ class _LookupScreenState extends State<LookupScreen> {
         matches++;
       }
     }
-    // Only auto-correct if there is ONE unambiguous close match
     return matches == 1 ? bestMatch : null;
   }
 
@@ -99,7 +225,7 @@ class _LookupScreenState extends State<LookupScreen> {
     setState(() {
       if (code.isEmpty) {
         _result = null;
-        _statusMessage = 'Scan a code or try typing #A4K9 or #72PW';
+        _statusMessage = 'Scan a code, type one, or pick a saved tag below';
         return;
       }
       final matchedKey = _findBestTagMatch(code);
@@ -107,7 +233,7 @@ class _LookupScreenState extends State<LookupScreen> {
         _result = _tags[matchedKey];
         _statusMessage = matchedKey == code
             ? 'Tag Found!'
-            : 'Auto-corrected "$code" → $matchedKey';
+            : 'Auto-corrected "$code" -> $matchedKey';
       } else {
         _result = null;
         _statusMessage = 'No tag found for "$code"';
@@ -124,30 +250,18 @@ class _LookupScreenState extends State<LookupScreen> {
     setState(() {
       _tags.clear();
       decoded.forEach((key, value) {
-        _tags[key] = Map<String, String>.from(value as Map);
+        _tags[key] = RogerTag.fromJson(
+          key,
+          Map<String, dynamic>.from(value as Map),
+        );
       });
     });
   }
 
   Future<void> _saveTags() async {
     final prefs = await SharedPreferences.getInstance();
-    await prefs.setString(_storageKey, jsonEncode(_tags));
-  }
-
-  Future<void> _openUrl(String rawUrl) async {
-    final formatted =
-        rawUrl.startsWith('http://') || rawUrl.startsWith('https://')
-        ? rawUrl
-        : 'https://$rawUrl';
-    final uri = Uri.tryParse(formatted);
-    if (uri == null) return;
-
-    final opened = await launchUrl(uri, mode: LaunchMode.externalApplication);
-    if (!opened && mounted) {
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text('Could not open $formatted')));
-    }
+    final serialized = _tags.map((key, tag) => MapEntry(key, tag.toJson()));
+    await prefs.setString(_storageKey, jsonEncode(serialized));
   }
 
   Future<void> _openScanner() async {
@@ -162,67 +276,190 @@ class _LookupScreenState extends State<LookupScreen> {
     }
   }
 
+  void _deleteTag(String code) {
+    setState(() {
+      _tags.remove(code);
+      if (_result?.code == code) {
+        _result = null;
+        _statusMessage = 'Deleted $code';
+      }
+    });
+    _saveTags();
+  }
+
+  Future<void> _openTagDetail(RogerTag tag) async {
+    await Navigator.push<void>(
+      context,
+      MaterialPageRoute(
+        builder: (_) => TagDetailScreen(
+          tag: tag,
+          onSave: _saveTags,
+          onDeleteTag: () {
+            _deleteTag(tag.code);
+            Navigator.pop(context);
+          },
+        ),
+      ),
+    );
+    // Refresh item counts and search match when returning
+    setState(() {
+      if (_result?.code == tag.code && !_tags.containsKey(tag.code)) {
+        _result = null;
+      }
+    });
+  }
+
   void _showAddTagDialog() {
     final titleController = TextEditingController();
-    final urlController = TextEditingController();
+    final itemLabelController = TextEditingController();
+    final itemValueController = TextEditingController();
+    String selectedType = 'link';
 
     showDialog(
       context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('New RogerTag'),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            TextField(
-              controller: titleController,
-              decoration: const InputDecoration(
-                labelText: 'Title',
-                hintText: 'e.g. DSA Notes Video',
-              ),
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (context, setDialogState) => AlertDialog(
+          title: const Text('New RogerTag'),
+          content: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                TextField(
+                  controller: titleController,
+                  decoration: const InputDecoration(
+                    labelText: 'Tag Title',
+                    hintText: 'e.g. DSA Notes',
+                  ),
+                ),
+                const SizedBox(height: 12),
+                DropdownButtonFormField<String>(
+                  initialValue: selectedType,
+                  decoration: const InputDecoration(
+                    labelText: 'First Media Type (optional)',
+                  ),
+                  items: const ['link', 'video', 'document', 'note']
+                      .map(
+                        (type) => DropdownMenuItem(
+                          value: type,
+                          child: Text(labelForMediaType(type)),
+                        ),
+                      )
+                      .toList(),
+                  onChanged: (value) {
+                    if (value != null) {
+                      setDialogState(() => selectedType = value);
+                    }
+                  },
+                ),
+                const SizedBox(height: 12),
+                TextField(
+                  controller: itemLabelController,
+                  decoration: const InputDecoration(
+                    labelText: 'Media Label',
+                    hintText: 'e.g. Intro Video',
+                  ),
+                ),
+                const SizedBox(height: 12),
+                TextField(
+                  controller: itemValueController,
+                  maxLines: selectedType == 'note' ? 3 : 1,
+                  decoration: InputDecoration(
+                    labelText: selectedType == 'note' ? 'Note Text' : 'URL',
+                    hintText: selectedType == 'note'
+                        ? 'Write a quick reminder...'
+                        : 'https://...',
+                  ),
+                ),
+              ],
             ),
-            const SizedBox(height: 12),
-            TextField(
-              controller: urlController,
-              decoration: const InputDecoration(
-                labelText: 'URL / Link',
-                hintText: 'https://...',
-              ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext),
+              child: const Text('Cancel'),
+            ),
+            FilledButton(
+              onPressed: () {
+                final title = titleController.text.trim();
+                final itemLabel = itemLabelController.text.trim();
+                final itemValue = itemValueController.text.trim();
+                if (title.isEmpty) return;
+
+                final newCode = _generateCode();
+                final initialItems = <MediaItem>[];
+                if (itemValue.isNotEmpty) {
+                  initialItems.add(
+                    MediaItem(
+                      type: selectedType,
+                      label: itemLabel.isEmpty
+                          ? labelForMediaType(selectedType)
+                          : itemLabel,
+                      value: itemValue,
+                    ),
+                  );
+                }
+
+                setState(() {
+                  _tags[newCode] = RogerTag(
+                    code: newCode,
+                    title: title,
+                    items: initialItems,
+                  );
+                  _controller.text = newCode;
+                  _lookupCode(newCode);
+                });
+                _saveTags();
+                Navigator.pop(dialogContext);
+
+                ScaffoldMessenger.of(this.context).showSnackBar(
+                  SnackBar(
+                    content: Text('Saved! Write $newCode on your paper.'),
+                  ),
+                );
+              },
+              child: const Text('Generate Code'),
             ),
           ],
         ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: const Text('Cancel'),
-          ),
-          FilledButton(
-            onPressed: () {
-              final title = titleController.text.trim();
-              final url = urlController.text.trim();
-              if (title.isEmpty || url.isEmpty) return;
+      ),
+    );
+  }
 
-              final newCode = _generateCode();
-              setState(() {
-                _tags[newCode] = {'title': title, 'url': url};
-                _controller.text = newCode;
-                _lookupCode(newCode);
-              });
-              _saveTags();
-              Navigator.pop(context);
+  Widget _buildTagCard(RogerTag tag, {bool highlighted = false}) {
+    final count = tag.items.length;
+    final subtitleText = count == 1
+        ? '1 item attached'
+        : '$count items attached';
 
-              ScaffoldMessenger.of(this.context).showSnackBar(
-                SnackBar(content: Text('Saved! Write $newCode on your paper.')),
-              );
-            },
-            child: const Text('Generate Code'),
+    return Card(
+      color: highlighted
+          ? Theme.of(
+              context,
+            ).colorScheme.primaryContainer.withValues(alpha: 0.35)
+          : null,
+      child: ListTile(
+        leading: CircleAvatar(
+          child: Text(
+            tag.code.replaceFirst('#', '').substring(0, 2),
+            style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold),
           ),
-        ],
+        ),
+        title: Text('${tag.code}  •  ${tag.title}'),
+        subtitle: Text(subtitleText),
+        trailing: IconButton(
+          icon: const Icon(Icons.delete_outline),
+          tooltip: 'Delete tag',
+          onPressed: () => _deleteTag(tag.code),
+        ),
+        onTap: () => _openTagDetail(tag),
       ),
     );
   }
 
   @override
   Widget build(BuildContext context) {
+    final savedTagsList = _tags.values.toList().reversed.toList();
+
     return Scaffold(
       appBar: AppBar(title: const Text('RogerTag')),
       floatingActionButton: FloatingActionButton.extended(
@@ -231,9 +468,9 @@ class _LookupScreenState extends State<LookupScreen> {
         label: const Text('New Tag'),
       ),
       body: Padding(
-        padding: const EdgeInsets.all(24.0),
+        padding: const EdgeInsets.all(20.0),
         child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Row(
               children: [
@@ -260,25 +497,207 @@ class _LookupScreenState extends State<LookupScreen> {
                 ),
               ],
             ),
-            const SizedBox(height: 24),
+            const SizedBox(height: 12),
             Text(
               _statusMessage,
-              style: TextStyle(color: Colors.grey[400], fontSize: 16),
+              style: TextStyle(color: Colors.grey[400], fontSize: 14),
             ),
-            const SizedBox(height: 16),
-            if (_result != null)
-              Card(
-                child: ListTile(
-                  leading: const Icon(Icons.link),
-                  trailing: const Icon(Icons.open_in_new),
-                  title: Text(_result!['title']!),
-                  subtitle: Text(_result!['url']!),
-                  onTap: () => _openUrl(_result!['url']!),
-                ),
-              ),
+            if (_result != null) ...[
+              const SizedBox(height: 12),
+              _buildTagCard(_result!, highlighted: true),
+            ],
+            const SizedBox(height: 20),
+            Text(
+              'Saved Tags (${savedTagsList.length})',
+              style: Theme.of(context).textTheme.titleMedium,
+            ),
+            const SizedBox(height: 8),
+            Expanded(
+              child: savedTagsList.isEmpty
+                  ? Center(
+                      child: Text(
+                        'No saved tags yet. Tap "New Tag" to create one.',
+                        style: TextStyle(color: Colors.grey[500]),
+                      ),
+                    )
+                  : ListView.builder(
+                      padding: const EdgeInsets.only(bottom: 80),
+                      itemCount: savedTagsList.length,
+                      itemBuilder: (context, index) {
+                        return _buildTagCard(savedTagsList[index]);
+                      },
+                    ),
+            ),
           ],
         ),
       ),
+    );
+  }
+}
+
+class TagDetailScreen extends StatefulWidget {
+  final RogerTag tag;
+  final Future<void> Function() onSave;
+  final VoidCallback onDeleteTag;
+
+  const TagDetailScreen({
+    super.key,
+    required this.tag,
+    required this.onSave,
+    required this.onDeleteTag,
+  });
+
+  @override
+  State<TagDetailScreen> createState() => _TagDetailScreenState();
+}
+
+class _TagDetailScreenState extends State<TagDetailScreen> {
+  void _showAddMediaDialog() {
+    final labelController = TextEditingController();
+    final valueController = TextEditingController();
+    String selectedType = 'link';
+
+    showDialog(
+      context: context,
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (context, setDialogState) => AlertDialog(
+          title: const Text('Add Media Item'),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              DropdownButtonFormField<String>(
+                initialValue: selectedType,
+                decoration: const InputDecoration(labelText: 'Type'),
+                items: const ['link', 'video', 'document', 'note']
+                    .map(
+                      (type) => DropdownMenuItem(
+                        value: type,
+                        child: Text(labelForMediaType(type)),
+                      ),
+                    )
+                    .toList(),
+                onChanged: (value) {
+                  if (value != null) {
+                    setDialogState(() => selectedType = value);
+                  }
+                },
+              ),
+              const SizedBox(height: 12),
+              TextField(
+                controller: labelController,
+                decoration: const InputDecoration(
+                  labelText: 'Label',
+                  hintText: 'e.g. Slides PDF',
+                ),
+              ),
+              const SizedBox(height: 12),
+              TextField(
+                controller: valueController,
+                maxLines: selectedType == 'note' ? 3 : 1,
+                decoration: InputDecoration(
+                  labelText: selectedType == 'note' ? 'Note Text' : 'URL',
+                  hintText: selectedType == 'note'
+                      ? 'Write a quick note...'
+                      : 'https://...',
+                ),
+              ),
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext),
+              child: const Text('Cancel'),
+            ),
+            FilledButton(
+              onPressed: () {
+                final label = labelController.text.trim();
+                final value = valueController.text.trim();
+                if (value.isEmpty) return;
+
+                setState(() {
+                  widget.tag.items.add(
+                    MediaItem(
+                      type: selectedType,
+                      label: label.isEmpty
+                          ? labelForMediaType(selectedType)
+                          : label,
+                      value: value,
+                    ),
+                  );
+                });
+                widget.onSave();
+                Navigator.pop(dialogContext);
+              },
+              child: const Text('Add'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  void _deleteMediaItem(int index) {
+    setState(() {
+      widget.tag.items.removeAt(index);
+    });
+    widget.onSave();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(
+        title: Text('${widget.tag.code}  •  ${widget.tag.title}'),
+        actions: [
+          IconButton(
+            icon: const Icon(Icons.delete_outline),
+            tooltip: 'Delete entire tag',
+            onPressed: widget.onDeleteTag,
+          ),
+        ],
+      ),
+      floatingActionButton: FloatingActionButton.extended(
+        onPressed: _showAddMediaDialog,
+        icon: const Icon(Icons.add),
+        label: const Text('Add Media'),
+      ),
+      body: widget.tag.items.isEmpty
+          ? Center(
+              child: Text(
+                'No media items yet. Tap "Add Media" to attach one.',
+                style: TextStyle(color: Colors.grey[500]),
+              ),
+            )
+          : ListView.builder(
+              padding: const EdgeInsets.fromLTRB(16, 16, 16, 88),
+              itemCount: widget.tag.items.length,
+              itemBuilder: (context, index) {
+                final item = widget.tag.items[index];
+                final isNote = item.type == 'note';
+
+                return Card(
+                  child: ListTile(
+                    leading: Icon(iconForMediaType(item.type)),
+                    title: Text(item.label),
+                    subtitle: Text(item.value),
+                    trailing: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        if (!isNote) const Icon(Icons.open_in_new, size: 18),
+                        IconButton(
+                          icon: const Icon(Icons.close),
+                          tooltip: 'Remove item',
+                          onPressed: () => _deleteMediaItem(index),
+                        ),
+                      ],
+                    ),
+                    onTap: isNote
+                        ? null
+                        : () => openExternalUrl(context, item.value),
+                  ),
+                );
+              },
+            ),
     );
   }
 }
