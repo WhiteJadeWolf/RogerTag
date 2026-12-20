@@ -7,6 +7,7 @@ import 'package:url_launcher/url_launcher.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:path_provider/path_provider.dart';
 import 'scanner_screen.dart';
+import 'local_video_player_dialog.dart';
 
 void main() {
   runApp(const RogerTagApp());
@@ -152,6 +153,23 @@ Future<String?> pickAndSaveLocalImage(ImageSource source) async {
   return savedFile.path;
 }
 
+Future<String?> pickAndSaveLocalVideo(ImageSource source) async {
+  final picker = ImagePicker();
+  final picked = await picker.pickVideo(source: source);
+  if (picked == null) return null;
+
+  final docsDir = await getApplicationDocumentsDirectory();
+  final videosDir = Directory('${docsDir.path}/rogertag_videos');
+  if (!await videosDir.exists()) {
+    await videosDir.create(recursive: true);
+  }
+
+  final fileName =
+      'vid_${DateTime.now().millisecondsSinceEpoch}_${picked.name}';
+  final savedFile = await File(picked.path).copy('${videosDir.path}/$fileName');
+  return savedFile.path;
+}
+
 class LookupScreen extends StatefulWidget {
   const LookupScreen({super.key});
 
@@ -172,7 +190,7 @@ class _LookupScreenState extends State<LookupScreen> {
       title: 'Lecture: Backpropagation',
       items: [
         const MediaItem(
-          type: 'video',
+          type: 'link',
           label: '3Blue1Brown Backprop',
           value: 'https://www.youtube.com/watch?v=Ilg3gGewQ5U',
         ),
@@ -339,6 +357,7 @@ class _LookupScreenState extends State<LookupScreen> {
     final itemValueController = TextEditingController();
     String selectedType = 'link';
     String? pickedImagePath;
+    String? pickedVideoPath;
 
     showDialog(
       context: context,
@@ -362,7 +381,7 @@ class _LookupScreenState extends State<LookupScreen> {
                   decoration: const InputDecoration(
                     labelText: 'First Media Type (optional)',
                   ),
-                  items: const ['link', 'video', 'document', 'note', 'image']
+                  items: const ['image', 'video', 'document', 'link', 'note']
                       .map(
                         (type) => DropdownMenuItem(
                           value: type,
@@ -375,6 +394,7 @@ class _LookupScreenState extends State<LookupScreen> {
                       setDialogState(() {
                         selectedType = value;
                         pickedImagePath = null;
+                        pickedVideoPath = null;
                       });
                     }
                   },
@@ -434,6 +454,55 @@ class _LookupScreenState extends State<LookupScreen> {
                       ),
                     ),
                   ],
+                ] else if (selectedType == 'video') ...[
+                  Row(
+                    children: [
+                      Expanded(
+                        child: OutlinedButton.icon(
+                          onPressed: () async {
+                            final path = await pickAndSaveLocalVideo(
+                              ImageSource.gallery,
+                            );
+                            if (path != null) {
+                              setDialogState(() => pickedVideoPath = path);
+                            }
+                          },
+                          icon: const Icon(Icons.video_library_outlined),
+                          label: const Text('Gallery'),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: OutlinedButton.icon(
+                          onPressed: () async {
+                            final path = await pickAndSaveLocalVideo(
+                              ImageSource.camera,
+                            );
+                            if (path != null) {
+                              setDialogState(() => pickedVideoPath = path);
+                            }
+                          },
+                          icon: const Icon(Icons.videocam_outlined),
+                          label: const Text('Record'),
+                        ),
+                      ),
+                    ],
+                  ),
+                  if (pickedVideoPath != null) ...[
+                    const SizedBox(height: 12),
+                    Row(
+                      children: [
+                        const Icon(Icons.check_circle_outline, size: 18),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: Text(
+                            'Video selected (${pickedVideoPath!.split(Platform.pathSeparator).last})',
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
                 ] else
                   TextField(
                     controller: itemValueController,
@@ -459,6 +528,8 @@ class _LookupScreenState extends State<LookupScreen> {
                 final itemLabel = itemLabelController.text.trim();
                 final itemValue = selectedType == 'image'
                     ? (pickedImagePath ?? '')
+                    : selectedType == 'video'
+                    ? (pickedVideoPath ?? '')
                     : itemValueController.text.trim();
                 if (title.isEmpty) return;
 
@@ -671,6 +742,7 @@ class _TagDetailScreenState extends State<TagDetailScreen> {
     final valueController = TextEditingController();
     String selectedType = 'link';
     String? pickedImagePath;
+    String? pickedVideoPath;
 
     showDialog(
       context: context,
@@ -684,7 +756,7 @@ class _TagDetailScreenState extends State<TagDetailScreen> {
                 DropdownButtonFormField<String>(
                   initialValue: selectedType,
                   decoration: const InputDecoration(labelText: 'Type'),
-                  items: const ['link', 'video', 'document', 'note', 'image']
+                  items: const ['image', 'video', 'document', 'link', 'note']
                       .map(
                         (type) => DropdownMenuItem(
                           value: type,
@@ -697,6 +769,7 @@ class _TagDetailScreenState extends State<TagDetailScreen> {
                       setDialogState(() {
                         selectedType = value;
                         pickedImagePath = null;
+                        pickedVideoPath = null;
                       });
                     }
                   },
@@ -756,6 +829,55 @@ class _TagDetailScreenState extends State<TagDetailScreen> {
                       ),
                     ),
                   ],
+                ] else if (selectedType == 'video') ...[
+                  Row(
+                    children: [
+                      Expanded(
+                        child: OutlinedButton.icon(
+                          onPressed: () async {
+                            final path = await pickAndSaveLocalVideo(
+                              ImageSource.gallery,
+                            );
+                            if (path != null) {
+                              setDialogState(() => pickedVideoPath = path);
+                            }
+                          },
+                          icon: const Icon(Icons.video_library_outlined),
+                          label: const Text('Gallery'),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: OutlinedButton.icon(
+                          onPressed: () async {
+                            final path = await pickAndSaveLocalVideo(
+                              ImageSource.camera,
+                            );
+                            if (path != null) {
+                              setDialogState(() => pickedVideoPath = path);
+                            }
+                          },
+                          icon: const Icon(Icons.videocam_outlined),
+                          label: const Text('Record'),
+                        ),
+                      ),
+                    ],
+                  ),
+                  if (pickedVideoPath != null) ...[
+                    const SizedBox(height: 12),
+                    Row(
+                      children: [
+                        const Icon(Icons.check_circle_outline, size: 18),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: Text(
+                            'Video selected (${pickedVideoPath!.split(Platform.pathSeparator).last})',
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
                 ] else
                   TextField(
                     controller: valueController,
@@ -780,6 +902,8 @@ class _TagDetailScreenState extends State<TagDetailScreen> {
                 final label = labelController.text.trim();
                 final value = selectedType == 'image'
                     ? (pickedImagePath ?? '')
+                    : selectedType == 'video'
+                    ? (pickedVideoPath ?? '')
                     : valueController.text.trim();
                 if (value.isEmpty) return;
 
@@ -844,6 +968,10 @@ class _TagDetailScreenState extends State<TagDetailScreen> {
                 final item = widget.tag.items[index];
                 final isNote = item.type == 'note';
                 final isImage = item.type == 'image';
+                final isVideo =
+                    item.type == 'video' &&
+                    !item.value.startsWith('http://') &&
+                    !item.value.startsWith('https://');
 
                 return Card(
                   child: ListTile(
@@ -860,12 +988,16 @@ class _TagDetailScreenState extends State<TagDetailScreen> {
                         : Icon(iconForMediaType(item.type)),
                     title: Text(item.label),
                     subtitle: Text(
-                      isImage ? 'Local image (tap to view)' : item.value,
+                      isImage
+                          ? 'Image (tap to view)'
+                          : isVideo
+                          ? 'Video (tap to play)'
+                          : item.value,
                     ),
                     trailing: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        if (!isNote && !isImage)
+                        if (!isNote && !isImage && !isVideo)
                           const Icon(Icons.open_in_new, size: 18),
                         IconButton(
                           icon: const Icon(Icons.close),
@@ -878,6 +1010,14 @@ class _TagDetailScreenState extends State<TagDetailScreen> {
                         ? null
                         : isImage
                         ? () => _showImagePreview(item.label, item.value)
+                        : isVideo
+                        ? () => showDialog(
+                            context: context,
+                            builder: (_) => LocalVideoPlayerDialog(
+                              label: item.label,
+                              videoPath: item.value,
+                            ),
+                          )
                         : () => openExternalUrl(context, item.value),
                   ),
                 );
