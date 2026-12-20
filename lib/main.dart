@@ -1,6 +1,7 @@
 import 'dart:math';
 import 'package:flutter/material.dart';
 import 'scanner_screen.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 void main() {
   runApp(const RogerTagApp());
@@ -102,6 +103,22 @@ class _LookupScreenState extends State<LookupScreen> {
         _statusMessage = 'No tag found for "$code"';
       }
     });
+  }
+
+  Future<void> _openUrl(String rawUrl) async {
+    final formatted =
+        rawUrl.startsWith('http://') || rawUrl.startsWith('https://')
+        ? rawUrl
+        : 'https://$rawUrl';
+    final uri = Uri.tryParse(formatted);
+    if (uri == null) return;
+
+    final opened = await launchUrl(uri, mode: LaunchMode.externalApplication);
+    if (!opened && mounted) {
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text('Could not open $formatted')));
+    }
   }
 
   Future<void> _openScanner() async {
@@ -223,8 +240,10 @@ class _LookupScreenState extends State<LookupScreen> {
               Card(
                 child: ListTile(
                   leading: const Icon(Icons.link),
+                  trailing: const Icon(Icons.open_in_new),
                   title: Text(_result!['title']!),
                   subtitle: Text(_result!['url']!),
+                  onTap: () => _openUrl(_result!['url']!),
                 ),
               ),
           ],
