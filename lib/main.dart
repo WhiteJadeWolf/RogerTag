@@ -1,8 +1,11 @@
 import 'dart:convert';
 import 'dart:math';
+import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:url_launcher/url_launcher.dart';
+import 'package:image_picker/image_picker.dart';
+import 'package:path_provider/path_provider.dart';
 import 'scanner_screen.dart';
 
 void main() {
@@ -94,6 +97,8 @@ IconData iconForMediaType(String type) {
       return Icons.description_outlined;
     case 'note':
       return Icons.sticky_note_2_outlined;
+    case 'image':
+      return Icons.image_outlined;
     default:
       return Icons.link;
   }
@@ -107,6 +112,8 @@ String labelForMediaType(String type) {
       return 'Document';
     case 'note':
       return 'Note';
+    case 'image':
+      return 'Image';
     default:
       return 'Link';
   }
@@ -126,6 +133,23 @@ Future<void> openExternalUrl(BuildContext context, String rawUrl) async {
       context,
     ).showSnackBar(SnackBar(content: Text('Could not open $formatted')));
   }
+}
+
+Future<String?> pickAndSaveLocalImage(ImageSource source) async {
+  final picker = ImagePicker();
+  final picked = await picker.pickImage(source: source, imageQuality: 85);
+  if (picked == null) return null;
+
+  final docsDir = await getApplicationDocumentsDirectory();
+  final imagesDir = Directory('${docsDir.path}/rogertag_images');
+  if (!await imagesDir.exists()) {
+    await imagesDir.create(recursive: true);
+  }
+
+  final fileName =
+      'img_${DateTime.now().millisecondsSinceEpoch}_${picked.name}';
+  final savedFile = await File(picked.path).copy('${imagesDir.path}/$fileName');
+  return savedFile.path;
 }
 
 class LookupScreen extends StatefulWidget {
@@ -314,6 +338,7 @@ class _LookupScreenState extends State<LookupScreen> {
     final itemLabelController = TextEditingController();
     final itemValueController = TextEditingController();
     String selectedType = 'link';
+    String? pickedImagePath;
 
     showDialog(
       context: context,
@@ -337,7 +362,7 @@ class _LookupScreenState extends State<LookupScreen> {
                   decoration: const InputDecoration(
                     labelText: 'First Media Type (optional)',
                   ),
-                  items: const ['link', 'video', 'document', 'note']
+                  items: const ['link', 'video', 'document', 'note', 'image']
                       .map(
                         (type) => DropdownMenuItem(
                           value: type,
@@ -347,7 +372,10 @@ class _LookupScreenState extends State<LookupScreen> {
                       .toList(),
                   onChanged: (value) {
                     if (value != null) {
-                      setDialogState(() => selectedType = value);
+                      setDialogState(() {
+                        selectedType = value;
+                        pickedImagePath = null;
+                      });
                     }
                   },
                 ),
@@ -356,20 +384,67 @@ class _LookupScreenState extends State<LookupScreen> {
                   controller: itemLabelController,
                   decoration: const InputDecoration(
                     labelText: 'Media Label',
-                    hintText: 'e.g. Intro Video',
+                    hintText: 'e.g. Whiteboard Photo',
                   ),
                 ),
                 const SizedBox(height: 12),
-                TextField(
-                  controller: itemValueController,
-                  maxLines: selectedType == 'note' ? 3 : 1,
-                  decoration: InputDecoration(
-                    labelText: selectedType == 'note' ? 'Note Text' : 'URL',
-                    hintText: selectedType == 'note'
-                        ? 'Write a quick reminder...'
-                        : 'https://...',
+                if (selectedType == 'image') ...[
+                  Row(
+                    children: [
+                      Expanded(
+                        child: OutlinedButton.icon(
+                          onPressed: () async {
+                            final path = await pickAndSaveLocalImage(
+                              ImageSource.gallery,
+                            );
+                            if (path != null) {
+                              setDialogState(() => pickedImagePath = path);
+                            }
+                          },
+                          icon: const Icon(Icons.photo_library_outlined),
+                          label: const Text('Gallery'),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: OutlinedButton.icon(
+                          onPressed: () async {
+                            final path = await pickAndSaveLocalImage(
+                              ImageSource.camera,
+                            );
+                            if (path != null) {
+                              setDialogState(() => pickedImagePath = path);
+                            }
+                          },
+                          icon: const Icon(Icons.camera_alt_outlined),
+                          label: const Text('Camera'),
+                        ),
+                      ),
+                    ],
                   ),
-                ),
+                  if (pickedImagePath != null) ...[
+                    const SizedBox(height: 12),
+                    ClipRRect(
+                      borderRadius: BorderRadius.circular(8),
+                      child: Image.file(
+                        File(pickedImagePath!),
+                        height: 140,
+                        width: 260,
+                        fit: BoxFit.cover,
+                      ),
+                    ),
+                  ],
+                ] else
+                  TextField(
+                    controller: itemValueController,
+                    maxLines: selectedType == 'note' ? 3 : 1,
+                    decoration: InputDecoration(
+                      labelText: selectedType == 'note' ? 'Note Text' : 'URL',
+                      hintText: selectedType == 'note'
+                          ? 'Write a quick reminder...'
+                          : 'https://...',
+                    ),
+                  ),
               ],
             ),
           ),
@@ -382,7 +457,9 @@ class _LookupScreenState extends State<LookupScreen> {
               onPressed: () {
                 final title = titleController.text.trim();
                 final itemLabel = itemLabelController.text.trim();
-                final itemValue = itemValueController.text.trim();
+                final itemValue = selectedType == 'image'
+                    ? (pickedImagePath ?? '')
+                    : itemValueController.text.trim();
                 if (title.isEmpty) return;
 
                 final newCode = _generateCode();
@@ -552,56 +629,146 @@ class TagDetailScreen extends StatefulWidget {
 }
 
 class _TagDetailScreenState extends State<TagDetailScreen> {
+  void _showImagePreview(String label, String imagePath) {
+    final file = File(imagePath);
+    if (!file.existsSync()) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Image file not found on device.')),
+      );
+      return;
+    }
+
+    showDialog(
+      context: context,
+      builder: (dialogContext) => Dialog(
+        insetPadding: const EdgeInsets.all(16),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            AppBar(
+              title: Text(label),
+              automaticallyImplyLeading: false,
+              actions: [
+                IconButton(
+                  icon: const Icon(Icons.close),
+                  onPressed: () => Navigator.pop(dialogContext),
+                ),
+              ],
+            ),
+            Flexible(
+              child: InteractiveViewer(
+                child: Image.file(file, fit: BoxFit.contain),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
   void _showAddMediaDialog() {
     final labelController = TextEditingController();
     final valueController = TextEditingController();
     String selectedType = 'link';
+    String? pickedImagePath;
 
     showDialog(
       context: context,
       builder: (dialogContext) => StatefulBuilder(
         builder: (context, setDialogState) => AlertDialog(
           title: const Text('Add Media Item'),
-          content: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              DropdownButtonFormField<String>(
-                initialValue: selectedType,
-                decoration: const InputDecoration(labelText: 'Type'),
-                items: const ['link', 'video', 'document', 'note']
-                    .map(
-                      (type) => DropdownMenuItem(
-                        value: type,
-                        child: Text(labelForMediaType(type)),
+          content: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                DropdownButtonFormField<String>(
+                  initialValue: selectedType,
+                  decoration: const InputDecoration(labelText: 'Type'),
+                  items: const ['link', 'video', 'document', 'note', 'image']
+                      .map(
+                        (type) => DropdownMenuItem(
+                          value: type,
+                          child: Text(labelForMediaType(type)),
+                        ),
+                      )
+                      .toList(),
+                  onChanged: (value) {
+                    if (value != null) {
+                      setDialogState(() {
+                        selectedType = value;
+                        pickedImagePath = null;
+                      });
+                    }
+                  },
+                ),
+                const SizedBox(height: 12),
+                TextField(
+                  controller: labelController,
+                  decoration: const InputDecoration(
+                    labelText: 'Label',
+                    hintText: 'e.g. Whiteboard Photo',
+                  ),
+                ),
+                const SizedBox(height: 12),
+                if (selectedType == 'image') ...[
+                  Row(
+                    children: [
+                      Expanded(
+                        child: OutlinedButton.icon(
+                          onPressed: () async {
+                            final path = await pickAndSaveLocalImage(
+                              ImageSource.gallery,
+                            );
+                            if (path != null) {
+                              setDialogState(() => pickedImagePath = path);
+                            }
+                          },
+                          icon: const Icon(Icons.photo_library_outlined),
+                          label: const Text('Gallery'),
+                        ),
                       ),
-                    )
-                    .toList(),
-                onChanged: (value) {
-                  if (value != null) {
-                    setDialogState(() => selectedType = value);
-                  }
-                },
-              ),
-              const SizedBox(height: 12),
-              TextField(
-                controller: labelController,
-                decoration: const InputDecoration(
-                  labelText: 'Label',
-                  hintText: 'e.g. Slides PDF',
-                ),
-              ),
-              const SizedBox(height: 12),
-              TextField(
-                controller: valueController,
-                maxLines: selectedType == 'note' ? 3 : 1,
-                decoration: InputDecoration(
-                  labelText: selectedType == 'note' ? 'Note Text' : 'URL',
-                  hintText: selectedType == 'note'
-                      ? 'Write a quick note...'
-                      : 'https://...',
-                ),
-              ),
-            ],
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: OutlinedButton.icon(
+                          onPressed: () async {
+                            final path = await pickAndSaveLocalImage(
+                              ImageSource.camera,
+                            );
+                            if (path != null) {
+                              setDialogState(() => pickedImagePath = path);
+                            }
+                          },
+                          icon: const Icon(Icons.camera_alt_outlined),
+                          label: const Text('Camera'),
+                        ),
+                      ),
+                    ],
+                  ),
+                  if (pickedImagePath != null) ...[
+                    const SizedBox(height: 12),
+                    ClipRRect(
+                      borderRadius: BorderRadius.circular(8),
+                      child: Image.file(
+                        File(pickedImagePath!),
+                        height: 140,
+                        width: 260,
+                        fit: BoxFit.cover,
+                      ),
+                    ),
+                  ],
+                ] else
+                  TextField(
+                    controller: valueController,
+                    maxLines: selectedType == 'note' ? 3 : 1,
+                    decoration: InputDecoration(
+                      labelText: selectedType == 'note' ? 'Note Text' : 'URL',
+                      hintText: selectedType == 'note'
+                          ? 'Write a quick note...'
+                          : 'https://...',
+                    ),
+                  ),
+              ],
+            ),
           ),
           actions: [
             TextButton(
@@ -611,7 +778,9 @@ class _TagDetailScreenState extends State<TagDetailScreen> {
             FilledButton(
               onPressed: () {
                 final label = labelController.text.trim();
-                final value = valueController.text.trim();
+                final value = selectedType == 'image'
+                    ? (pickedImagePath ?? '')
+                    : valueController.text.trim();
                 if (value.isEmpty) return;
 
                 setState(() {
@@ -674,16 +843,30 @@ class _TagDetailScreenState extends State<TagDetailScreen> {
               itemBuilder: (context, index) {
                 final item = widget.tag.items[index];
                 final isNote = item.type == 'note';
+                final isImage = item.type == 'image';
 
                 return Card(
                   child: ListTile(
-                    leading: Icon(iconForMediaType(item.type)),
+                    leading: isImage && File(item.value).existsSync()
+                        ? ClipRRect(
+                            borderRadius: BorderRadius.circular(6),
+                            child: Image.file(
+                              File(item.value),
+                              width: 44,
+                              height: 44,
+                              fit: BoxFit.cover,
+                            ),
+                          )
+                        : Icon(iconForMediaType(item.type)),
                     title: Text(item.label),
-                    subtitle: Text(item.value),
+                    subtitle: Text(
+                      isImage ? 'Local image (tap to view)' : item.value,
+                    ),
                     trailing: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        if (!isNote) const Icon(Icons.open_in_new, size: 18),
+                        if (!isNote && !isImage)
+                          const Icon(Icons.open_in_new, size: 18),
                         IconButton(
                           icon: const Icon(Icons.close),
                           tooltip: 'Remove item',
@@ -693,6 +876,8 @@ class _TagDetailScreenState extends State<TagDetailScreen> {
                     ),
                     onTap: isNote
                         ? null
+                        : isImage
+                        ? () => _showImagePreview(item.label, item.value)
                         : () => openExternalUrl(context, item.value),
                   ),
                 );
