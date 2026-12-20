@@ -64,8 +64,9 @@ flutter run
 
 ## Roadmap
 
-- Edit Media eg. notes in saved tags
-- Add local video file support
-- Delete orphaned image files from `rogertag_images/` when removing a tag or image item
-- Image cropping and contrast preprocessing to improve OCR accuracy on ruled paper
-- Export/backup of saved tags
+- Edit Media eg. notes in saved tags 🟡
+- Add local video file support ✅
+- Delete orphaned image files from `rogertag_images/` when removing a tag or image item 🟡
+- Image cropping and contrast preprocessing to improve OCR accuracy on ruled paper 🟡
+- Export/backup of saved tags 🟡
+- Add confirmation dialog for deleting tags or attachments in tags 🟡
