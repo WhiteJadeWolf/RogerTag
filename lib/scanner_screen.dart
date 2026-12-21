@@ -159,8 +159,12 @@ class _ScannerScreenState extends State<ScannerScreen> {
           controller: textController,
           autofocus: true,
           textCapitalization: TextCapitalization.characters,
+          maxLength: 4,
           decoration: const InputDecoration(
-            hintText: '#A4K9',
+            prefixText: '# ',
+            prefixStyle: TextStyle(fontWeight: FontWeight.bold, fontSize: 20),
+            hintText: 'A4K9',
+            counterText: '',
             border: OutlineInputBorder(),
           ),
         ),
@@ -171,14 +175,14 @@ class _ScannerScreenState extends State<ScannerScreen> {
           ),
           FilledButton(
             onPressed: () {
-              final raw = textController.text.toUpperCase().replaceAll(
-                RegExp(r'\s+'),
-                '',
-              );
+              final raw = textController.text
+                  .toUpperCase()
+                  .replaceAll(RegExp(r'\s+'), '')
+                  .replaceFirst(RegExp(r'^#+'), '');
               Navigator.pop(ctx);
               if (raw.isNotEmpty) {
                 _hasMatched = true;
-                Navigator.pop(context, raw);
+                Navigator.pop(context, '#$raw');
               }
             },
             child: const Text('Use Code'),

@@ -393,13 +393,14 @@ class _LookupScreenState extends State<LookupScreen> {
   }
 
   void _lookupCode(String input) {
-    final code = input.trim().toUpperCase();
+    final cleaned = input.trim().toUpperCase().replaceFirst(RegExp(r'^#+'), '');
     setState(() {
-      if (code.isEmpty) {
+      if (cleaned.isEmpty) {
         _result = null;
         _statusMessage = 'Scan a code, type one, or pick a saved tag below';
         return;
       }
+      final code = '#$cleaned';
       final matchedKey = _findBestTagMatch(code);
       if (matchedKey != null) {
         _result = _tags[matchedKey];
@@ -443,7 +444,7 @@ class _LookupScreenState extends State<LookupScreen> {
     );
 
     if (scannedCode != null && scannedCode.isNotEmpty) {
-      _controller.text = scannedCode;
+      _controller.text = scannedCode.replaceFirst(RegExp(r'^#+'), '');
       _lookupCode(scannedCode);
     }
   }
@@ -894,7 +895,7 @@ class _LookupScreenState extends State<LookupScreen> {
                     title: title,
                     items: initialItems,
                   );
-                  _controller.text = newCode;
+                  _controller.text = newCode.replaceFirst('#', '');
                   _lookupCode(newCode);
                 });
                 _saveTags();
@@ -993,7 +994,13 @@ class _LookupScreenState extends State<LookupScreen> {
                     textCapitalization: TextCapitalization.characters,
                     decoration: const InputDecoration(
                       labelText: 'Enter Tag Code',
-                      hintText: '#A4K9',
+                      prefixText: '# ',
+                      prefixStyle: TextStyle(
+                        fontWeight: FontWeight.bold,
+                        fontSize: 20,
+                      ),
+                      hintText: 'A4K9',
+                      counterText: '',
                       border: OutlineInputBorder(),
                     ),
                   ),
