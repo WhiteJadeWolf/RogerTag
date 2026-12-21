@@ -8,6 +8,7 @@ import 'package:image_picker/image_picker.dart';
 import 'package:path_provider/path_provider.dart';
 import 'scanner_screen.dart';
 import 'local_video_player_dialog.dart';
+import 'bin_screen.dart';
 
 void main() {
   runApp(const RogerTagApp());
@@ -199,6 +200,79 @@ Future<bool> confirmDeleteDialog(
   return confirmed ?? false;
 }
 
+bool isLocalMediaItem(MediaItem item) {
+  if (item.type == 'image') return true;
+  if (item.type == 'video' &&
+      !item.value.startsWith('http://') &&
+      !item.value.startsWith('https://')) {
+    return true;
+  }
+  return false;
+}
+
+Future<void> deleteLocalFileIfExists(String path) async {
+  try {
+    final file = File(path);
+    if (await file.exists()) {
+      await file.delete();
+    }
+  } catch (_) {}
+}
+
+class BinnedEntry {
+  final String id;
+  final String kind; // 'tag' or 'item'
+  final DateTime deletedAt;
+  final RogerTag? tag;
+  final String? parentTagCode;
+  final String? parentTagTitle;
+  final MediaItem? item;
+
+  BinnedEntry({
+    required this.id,
+    required this.kind,
+    required this.deletedAt,
+    this.tag,
+    this.parentTagCode,
+    this.parentTagTitle,
+    this.item,
+  });
+
+  int get daysRemaining {
+    final elapsed = DateTime.now().difference(deletedAt).inDays;
+    return (30 - elapsed).clamp(0, 30);
+  }
+
+  bool get isExpired => DateTime.now().difference(deletedAt).inDays >= 30;
+
+  Map<String, dynamic> toJson() => {
+    'id': id,
+    'kind': kind,
+    'deletedAt': deletedAt.toIso8601String(),
+    if (tag != null) ...{'tagCode': tag!.code, 'tag': tag!.toJson()},
+    if (parentTagCode != null) 'parentTagCode': parentTagCode,
+    if (parentTagTitle != null) 'parentTagTitle': parentTagTitle,
+    if (item != null) 'item': item!.toJson(),
+  };
+
+  factory BinnedEntry.fromJson(Map<String, dynamic> json) => BinnedEntry(
+    id: json['id'] as String,
+    kind: json['kind'] as String,
+    deletedAt: DateTime.parse(json['deletedAt'] as String),
+    tag: json['tag'] != null
+        ? RogerTag.fromJson(
+            json['tagCode'] as String,
+            json['tag'] as Map<String, dynamic>,
+          )
+        : null,
+    parentTagCode: json['parentTagCode'] as String?,
+    parentTagTitle: json['parentTagTitle'] as String?,
+    item: json['item'] != null
+        ? MediaItem.fromJson(json['item'] as Map<String, dynamic>)
+        : null,
+  );
+}
+
 class LookupScreen extends StatefulWidget {
   const LookupScreen({super.key});
 
@@ -212,6 +286,8 @@ class _LookupScreenState extends State<LookupScreen> {
 
   static const String _safeChars = 'ABCDEFGHJKMNPQRTWXY2346789';
   static const String _storageKey = 'rogertag_saved_tags';
+  static const _binKey = 'rogertag_bin';
+  List<BinnedEntry> _bin = [];
 
   final Map<String, RogerTag> _tags = {
     '#A4K9': RogerTag(
@@ -250,6 +326,7 @@ class _LookupScreenState extends State<LookupScreen> {
   void initState() {
     super.initState();
     _loadTags();
+    _loadAndPurgeBin();
   }
 
   @override
@@ -353,20 +430,30 @@ class _LookupScreenState extends State<LookupScreen> {
 
     final confirmed = await confirmDeleteDialog(
       context,
-      title: 'Delete tag?',
+      title: 'Move Tag to Bin?',
       message:
-          'Delete "${tag.title}" ($code) and all of its attachments? This cannot be undone.',
+          'Move "${tag.title}" ($code) and all of its attachments to the Bin? You can restore it within 30 days.',
     );
     if (!confirmed) return;
 
     setState(() {
       _tags.remove(code);
+      _bin.insert(
+        0,
+        BinnedEntry(
+          id: 'tag_${DateTime.now().millisecondsSinceEpoch}',
+          kind: 'tag',
+          deletedAt: DateTime.now(),
+          tag: tag,
+        ),
+      );
       if (_result?.code == code) {
         _result = null;
-        _statusMessage = 'Deleted $code';
+        _statusMessage = 'Moved $code to Bin';
       }
     });
     _saveTags();
+    _saveBin();
   }
 
   Future<void> _openTagDetail(RogerTag tag) async {
@@ -376,9 +463,27 @@ class _LookupScreenState extends State<LookupScreen> {
         builder: (_) => TagDetailScreen(
           tag: tag,
           onSave: _saveTags,
-          onDeleteTag: () {
-            _deleteTag(tag.code);
-            Navigator.pop(context);
+          onDeleteTag: () async {
+            await _deleteTag(tag.code);
+            if (mounted && !_tags.containsKey(tag.code)) {
+              Navigator.pop(context);
+            }
+          },
+          onMoveItemToBin: (item) {
+            setState(() {
+              _bin.insert(
+                0,
+                BinnedEntry(
+                  id: 'item_${DateTime.now().millisecondsSinceEpoch}',
+                  kind: 'item',
+                  deletedAt: DateTime.now(),
+                  parentTagCode: tag.code,
+                  parentTagTitle: tag.title,
+                  item: item,
+                ),
+              );
+            });
+            _saveBin();
           },
         ),
       ),
@@ -389,6 +494,87 @@ class _LookupScreenState extends State<LookupScreen> {
         _result = null;
       }
     });
+  }
+
+  Future<void> _saveBin() async {
+    final prefs = await SharedPreferences.getInstance();
+    final encoded = jsonEncode(_bin.map((e) => e.toJson()).toList());
+    await prefs.setString(_binKey, encoded);
+  }
+
+  Future<void> _loadAndPurgeBin() async {
+    final prefs = await SharedPreferences.getInstance();
+    final raw = prefs.getString(_binKey);
+    if (raw == null || raw.isEmpty) return;
+
+    final decoded = (jsonDecode(raw) as List<dynamic>)
+        .map((e) => BinnedEntry.fromJson(e as Map<String, dynamic>))
+        .toList();
+
+    final kept = <BinnedEntry>[];
+    bool purgedAny = false;
+
+    for (final entry in decoded) {
+      if (entry.isExpired) {
+        await _deleteFilesForEntry(entry);
+        purgedAny = true;
+      } else {
+        kept.add(entry);
+      }
+    }
+
+    if (mounted) {
+      setState(() => _bin = kept);
+    }
+    if (purgedAny) {
+      await _saveBin();
+    }
+  }
+
+  Future<void> _deleteFilesForEntry(BinnedEntry entry) async {
+    if (entry.kind == 'tag' && entry.tag != null) {
+      for (final item in entry.tag!.items) {
+        if (isLocalMediaItem(item)) {
+          await deleteLocalFileIfExists(item.value);
+        }
+      }
+    } else if (entry.kind == 'item' && entry.item != null) {
+      if (isLocalMediaItem(entry.item!)) {
+        await deleteLocalFileIfExists(entry.item!.value);
+      }
+    }
+  }
+
+  Future<void> _permanentlyDeleteBinEntry(BinnedEntry entry) async {
+    await _deleteFilesForEntry(entry);
+    setState(() => _bin.removeWhere((e) => e.id == entry.id));
+    await _saveBin();
+  }
+
+  Future<void> _emptyBin() async {
+    for (final entry in _bin) {
+      await _deleteFilesForEntry(entry);
+    }
+    setState(() => _bin.clear());
+    await _saveBin();
+  }
+
+  void _restoreBinEntry(BinnedEntry entry) {
+    setState(() {
+      if (entry.kind == 'tag' && entry.tag != null) {
+        _tags[entry.tag!.code] = entry.tag!;
+      } else if (entry.kind == 'item' &&
+          entry.item != null &&
+          entry.parentTagCode != null) {
+        final parent = _tags[entry.parentTagCode!];
+        if (parent != null) {
+          parent.items.add(entry.item!);
+        }
+      }
+      _bin.removeWhere((e) => e.id == entry.id);
+    });
+    _saveTags();
+    _saveBin();
   }
 
   void _showAddTagDialog() {
@@ -636,7 +822,7 @@ class _LookupScreenState extends State<LookupScreen> {
         subtitle: Text(subtitleText),
         trailing: IconButton(
           icon: const Icon(Icons.delete_outline),
-          tooltip: 'Delete tag',
+          tooltip: 'Move to Bin',
           onPressed: () => _deleteTag(tag.code),
         ),
         onTap: () => _openTagDetail(tag),
@@ -649,7 +835,30 @@ class _LookupScreenState extends State<LookupScreen> {
     final savedTagsList = _tags.values.toList().reversed.toList();
 
     return Scaffold(
-      appBar: AppBar(title: const Text('RogerTag')),
+      appBar: AppBar(
+        title: const Text('RogerTag'),
+        actions: [
+          IconButton(
+            icon: Badge(
+              isLabelVisible: _bin.isNotEmpty,
+              label: Text('${_bin.length}'),
+              child: const Icon(Icons.auto_delete_outlined),
+            ),
+            tooltip: 'Open Bin',
+            onPressed: () => Navigator.push(
+              context,
+              MaterialPageRoute(
+                builder: (_) => BinScreen(
+                  entries: _bin,
+                  onRestore: _restoreBinEntry,
+                  onDeleteForever: _permanentlyDeleteBinEntry,
+                  onEmptyBin: _emptyBin,
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
       floatingActionButton: FloatingActionButton.extended(
         onPressed: _showAddTagDialog,
         icon: const Icon(Icons.add),
@@ -727,12 +936,14 @@ class TagDetailScreen extends StatefulWidget {
   final RogerTag tag;
   final Future<void> Function() onSave;
   final VoidCallback onDeleteTag;
+  final void Function(MediaItem item) onMoveItemToBin;
 
   const TagDetailScreen({
     super.key,
     required this.tag,
     required this.onSave,
     required this.onDeleteTag,
+    required this.onMoveItemToBin,
   });
 
   @override
@@ -973,15 +1184,16 @@ class _TagDetailScreenState extends State<TagDetailScreen> {
     final item = widget.tag.items[index];
     final confirmed = await confirmDeleteDialog(
       context,
-      title: 'Delete attachment?',
+      title: 'Move attachment to Bin?',
       message:
-          'Remove "${item.label}" (${labelForMediaType(item.type)}) from this tag?',
+          'Move "${item.label}" (${labelForMediaType(item.type)}) to the Bin? You can restore it within 30 days.',
     );
     if (!confirmed) return;
 
     setState(() {
       widget.tag.items.removeAt(index);
     });
+    widget.onMoveItemToBin(item);
     widget.onSave();
   }
 
@@ -992,8 +1204,11 @@ class _TagDetailScreenState extends State<TagDetailScreen> {
         title: Text('${widget.tag.code}  •  ${widget.tag.title}'),
         actions: [
           IconButton(
-            icon: const Icon(Icons.delete_outline),
-            tooltip: 'Delete entire tag',
+            icon: Icon(
+              Icons.delete_outline,
+              color: Theme.of(context).colorScheme.error,
+            ),
+            tooltip: 'Move Tag to Bin',
             onPressed: widget.onDeleteTag,
           ),
         ],
