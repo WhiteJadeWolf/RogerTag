@@ -54,7 +54,7 @@ class MediaItem {
 
 class RogerTag {
   final String code;
-  final String title;
+  String title;
   final List<MediaItem> items;
 
   RogerTag({required this.code, required this.title, required this.items});
@@ -484,6 +484,12 @@ class _LookupScreenState extends State<LookupScreen> {
               );
             });
             _saveBin();
+          },
+          onRenameTag: (newTitle) {
+            setState(() {
+              tag.title = newTitle;
+            });
+            _saveTags();
           },
         ),
       ),
@@ -981,6 +987,7 @@ class TagDetailScreen extends StatefulWidget {
   final Future<void> Function() onSave;
   final VoidCallback onDeleteTag;
   final void Function(MediaItem item) onMoveItemToBin;
+  final void Function(String newTitle) onRenameTag;
 
   const TagDetailScreen({
     super.key,
@@ -988,6 +995,7 @@ class TagDetailScreen extends StatefulWidget {
     required this.onSave,
     required this.onDeleteTag,
     required this.onMoveItemToBin,
+    required this.onRenameTag,
   });
 
   @override
@@ -1224,6 +1232,207 @@ class _TagDetailScreenState extends State<TagDetailScreen> {
     );
   }
 
+  void _showRenameTagDialog() {
+    final controller = TextEditingController(text: widget.tag.title);
+    showDialog(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Rename Tag'),
+        content: TextField(
+          controller: controller,
+          autofocus: true,
+          decoration: const InputDecoration(labelText: 'Tag Title'),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () {
+              final newTitle = controller.text.trim();
+              if (newTitle.isEmpty) return;
+              widget.onRenameTag(newTitle);
+              setState(() {});
+              Navigator.pop(dialogContext);
+            },
+            child: const Text('Save'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  void _showEditMediaDialog(int index) {
+    final item = widget.tag.items[index];
+    final isLocalImage = item.type == 'image';
+    final isLocalVideo =
+        item.type == 'video' &&
+        !item.value.startsWith('http://') &&
+        !item.value.startsWith('https://');
+    final isLocalFile = isLocalImage || isLocalVideo;
+
+    final labelController = TextEditingController(text: item.label);
+    final valueController = TextEditingController(
+      text: isLocalFile ? '' : item.value,
+    );
+    String? replacementPath;
+
+    showDialog(
+      context: context,
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (context, setDialogState) => AlertDialog(
+          title: Text('Edit ${labelForMediaType(item.type)}'),
+          content: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                TextField(
+                  controller: labelController,
+                  decoration: const InputDecoration(labelText: 'Label'),
+                ),
+                const SizedBox(height: 12),
+                if (isLocalImage) ...[
+                  Row(
+                    children: [
+                      Expanded(
+                        child: OutlinedButton.icon(
+                          onPressed: () async {
+                            final path = await pickAndSaveLocalImage(
+                              ImageSource.gallery,
+                            );
+                            if (path != null) {
+                              setDialogState(() => replacementPath = path);
+                            }
+                          },
+                          icon: const Icon(Icons.photo_library_outlined),
+                          label: const Text('Replace'),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: OutlinedButton.icon(
+                          onPressed: () async {
+                            final path = await pickAndSaveLocalImage(
+                              ImageSource.camera,
+                            );
+                            if (path != null) {
+                              setDialogState(() => replacementPath = path);
+                            }
+                          },
+                          icon: const Icon(Icons.camera_alt_outlined),
+                          label: const Text('Camera'),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 12),
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(8),
+                    child: Image.file(
+                      File(replacementPath ?? item.value),
+                      height: 140,
+                      width: 260,
+                      fit: BoxFit.cover,
+                    ),
+                  ),
+                ] else if (isLocalVideo) ...[
+                  Row(
+                    children: [
+                      Expanded(
+                        child: OutlinedButton.icon(
+                          onPressed: () async {
+                            final path = await pickAndSaveLocalVideo(
+                              ImageSource.gallery,
+                            );
+                            if (path != null) {
+                              setDialogState(() => replacementPath = path);
+                            }
+                          },
+                          icon: const Icon(Icons.video_library_outlined),
+                          label: const Text('Replace'),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: OutlinedButton.icon(
+                          onPressed: () async {
+                            final path = await pickAndSaveLocalVideo(
+                              ImageSource.camera,
+                            );
+                            if (path != null) {
+                              setDialogState(() => replacementPath = path);
+                            }
+                          },
+                          icon: const Icon(Icons.videocam_outlined),
+                          label: const Text('Record'),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 12),
+                  Text(
+                    replacementPath != null
+                        ? 'New video: ${replacementPath!.split(Platform.pathSeparator).last}'
+                        : 'Keeping current video',
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ] else
+                  TextField(
+                    controller: valueController,
+                    maxLines: item.type == 'note' ? 4 : 1,
+                    decoration: InputDecoration(
+                      labelText: item.type == 'note' ? 'Note Text' : 'URL',
+                    ),
+                  ),
+              ],
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () async {
+                if (replacementPath != null) {
+                  await deleteLocalFileIfExists(replacementPath!);
+                }
+                if (dialogContext.mounted) Navigator.pop(dialogContext);
+              },
+              child: const Text('Cancel'),
+            ),
+            FilledButton(
+              onPressed: () async {
+                final newLabel = labelController.text.trim();
+                final newValue = isLocalFile
+                    ? (replacementPath ?? item.value)
+                    : valueController.text.trim();
+                if (newValue.isEmpty) return;
+
+                final oldPathToDelete = (isLocalFile && replacementPath != null)
+                    ? item.value
+                    : null;
+
+                setState(() {
+                  widget.tag.items[index] = MediaItem(
+                    type: item.type,
+                    label: newLabel.isEmpty
+                        ? labelForMediaType(item.type)
+                        : newLabel,
+                    value: newValue,
+                  );
+                });
+                await widget.onSave();
+                if (oldPathToDelete != null) {
+                  await deleteLocalFileIfExists(oldPathToDelete);
+                }
+                if (dialogContext.mounted) Navigator.pop(dialogContext);
+              },
+              child: const Text('Save'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
   Future<void> _deleteMediaItem(int index) async {
     final item = widget.tag.items[index];
     final confirmed = await confirmDeleteDialog(
@@ -1247,6 +1456,11 @@ class _TagDetailScreenState extends State<TagDetailScreen> {
       appBar: AppBar(
         title: Text('${widget.tag.code}  •  ${widget.tag.title}'),
         actions: [
+          IconButton(
+            icon: const Icon(Icons.edit_outlined),
+            tooltip: 'Rename Tag',
+            onPressed: _showRenameTagDialog,
+          ),
           IconButton(
             icon: Icon(
               Icons.delete_outline,
@@ -1307,6 +1521,11 @@ class _TagDetailScreenState extends State<TagDetailScreen> {
                       children: [
                         if (!isNote && !isImage && !isVideo)
                           const Icon(Icons.open_in_new, size: 18),
+                        IconButton(
+                          icon: const Icon(Icons.edit_outlined, size: 20),
+                          tooltip: 'Edit item',
+                          onPressed: () => _showEditMediaDialog(index),
+                        ),
                         IconButton(
                           icon: const Icon(Icons.close),
                           tooltip: 'Remove item',
