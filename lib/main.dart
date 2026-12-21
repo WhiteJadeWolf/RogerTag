@@ -170,6 +170,35 @@ Future<String?> pickAndSaveLocalVideo(ImageSource source) async {
   return savedFile.path;
 }
 
+Future<bool> confirmDeleteDialog(
+  BuildContext context, {
+  required String title,
+  required String message,
+}) async {
+  final confirmed = await showDialog<bool>(
+    context: context,
+    builder: (context) => AlertDialog(
+      title: Text(title),
+      content: Text(message),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context, false),
+          child: const Text('Cancel'),
+        ),
+        FilledButton(
+          style: FilledButton.styleFrom(
+            backgroundColor: Theme.of(context).colorScheme.error,
+            foregroundColor: Theme.of(context).colorScheme.onError,
+          ),
+          onPressed: () => Navigator.pop(context, true),
+          child: const Text('Delete'),
+        ),
+      ],
+    ),
+  );
+  return confirmed ?? false;
+}
+
 class LookupScreen extends StatefulWidget {
   const LookupScreen({super.key});
 
@@ -318,7 +347,18 @@ class _LookupScreenState extends State<LookupScreen> {
     }
   }
 
-  void _deleteTag(String code) {
+  Future<void> _deleteTag(String code) async {
+    final tag = _tags[code];
+    if (tag == null) return;
+
+    final confirmed = await confirmDeleteDialog(
+      context,
+      title: 'Delete tag?',
+      message:
+          'Delete "${tag.title}" ($code) and all of its attachments? This cannot be undone.',
+    );
+    if (!confirmed) return;
+
     setState(() {
       _tags.remove(code);
       if (_result?.code == code) {
@@ -929,7 +969,16 @@ class _TagDetailScreenState extends State<TagDetailScreen> {
     );
   }
 
-  void _deleteMediaItem(int index) {
+  Future<void> _deleteMediaItem(int index) async {
+    final item = widget.tag.items[index];
+    final confirmed = await confirmDeleteDialog(
+      context,
+      title: 'Delete attachment?',
+      message:
+          'Remove "${item.label}" (${labelForMediaType(item.type)}) from this tag?',
+    );
+    if (!confirmed) return;
+
     setState(() {
       widget.tag.items.removeAt(index);
     });
