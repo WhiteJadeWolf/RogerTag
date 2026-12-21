@@ -8,11 +8,11 @@ RogerTag is a local-first study-aid application that links handwritten short cod
 - **Unambiguous Code Generation:** Generates codes using a 26-character safe alphabet (`ABCDEFGHJKMNPQRTWXY2346789`, excluding lookalikes such as `0`/`O` and `1`/`I`), yielding `26^4 = 456,976` unique combinations prefixed with `#`.
 - **Single-Character Fuzzy Matching:** Automatically corrects a 1-character OCR misread when there is a single unambiguous match among saved tags. `(to be improved)`
 - **Multi-Media Tag Containers:** Each tag code stores a title and a list of attached media items:
-  - `link` — external URLs opened via `url_launcher`
-  - `video` — lecture or reference video links
-  - `document` — external docs, slides, or cheat sheets
-  - `note` — inline text notes
   - `image` — local photos picked from the gallery or captured via camera, with thumbnail display and pinch-to-zoom preview (`InteractiveViewer`)
+  - `video` — local videos/recordings picked from gallery or captured via camera
+  - `document` — external docs, slides, or cheat sheets
+  - `link` — external URLs opened via `url_launcher`
+  - `note` — inline text notes
 - **Offline Persistence:** Stores tag metadata as JSON in `shared_preferences` under the key `rogertag_saved_tags`, with automatic migration from legacy single-URL entries. Attached images are copied into the app's documents directory under `rogertag_images/` so they persist across restarts.
 
 ## Project Structure
