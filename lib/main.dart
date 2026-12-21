@@ -6,6 +6,8 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:path_provider/path_provider.dart';
+import 'package:file_picker/file_picker.dart';
+import 'package:open_filex/open_filex.dart';
 import 'scanner_screen.dart';
 import 'local_video_player_dialog.dart';
 import 'bin_screen.dart';
@@ -171,6 +173,29 @@ Future<String?> pickAndSaveLocalVideo(ImageSource source) async {
   return savedFile.path;
 }
 
+Future<({String path, String name})?> pickAndSaveLocalDocument() async {
+  final result = await FilePicker.pickFiles(type: FileType.any);
+  if (result.isEmpty) return null;
+
+  final picked = result.first;
+  final sourcePath = picked.path;
+  if (sourcePath == null) return null;
+
+  final appDir = await getApplicationDocumentsDirectory();
+  final docsDir = Directory(
+    '${appDir.path}${Platform.pathSeparator}rogertag_docs',
+  );
+  if (!await docsDir.exists()) {
+    await docsDir.create(recursive: true);
+  }
+
+  final fileName = '${DateTime.now().millisecondsSinceEpoch}_${picked.name}';
+  final destPath = '${docsDir.path}${Platform.pathSeparator}$fileName';
+  await File(sourcePath).copy(destPath);
+
+  return (path: destPath, name: picked.name);
+}
+
 Future<bool> confirmDeleteDialog(
   BuildContext context, {
   required String title,
@@ -202,10 +227,9 @@ Future<bool> confirmDeleteDialog(
 
 bool isLocalMediaItem(MediaItem item) {
   if (item.type == 'image') return true;
-  if (item.type == 'video' &&
-      !item.value.startsWith('http://') &&
-      !item.value.startsWith('https://')) {
-    return true;
+  if (item.type == 'video' || item.type == 'document') {
+    return !item.value.startsWith('http://') &&
+        !item.value.startsWith('https://');
   }
   return false;
 }
@@ -634,6 +658,8 @@ class _LookupScreenState extends State<LookupScreen> {
     String selectedType = 'link';
     String? pickedImagePath;
     String? pickedVideoPath;
+    String? pickedDocPath;
+    String? pickedDocName;
 
     showDialog(
       context: context,
@@ -671,6 +697,8 @@ class _LookupScreenState extends State<LookupScreen> {
                         selectedType = value;
                         pickedImagePath = null;
                         pickedVideoPath = null;
+                        pickedDocPath = null;
+                        pickedDocName = null;
                       });
                     }
                   },
@@ -779,6 +807,30 @@ class _LookupScreenState extends State<LookupScreen> {
                       ],
                     ),
                   ],
+                ] else if (selectedType == 'document') ...[
+                  OutlinedButton.icon(
+                    onPressed: () async {
+                      final doc = await pickAndSaveLocalDocument();
+                      if (doc != null) {
+                        setDialogState(() {
+                          pickedDocPath = doc.path;
+                          pickedDocName = doc.name;
+                          if (itemLabelController.text.trim().isEmpty) {
+                            itemLabelController.text = doc.name;
+                          }
+                        });
+                      }
+                    },
+                    icon: const Icon(Icons.upload_file_outlined),
+                    label: Text(pickedDocName ?? 'Pick Document'),
+                  ),
+                  if (pickedDocName != null) ...[
+                    const SizedBox(height: 8),
+                    Text(
+                      'Selected: $pickedDocName',
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ],
                 ] else
                   TextField(
                     controller: itemValueController,
@@ -795,7 +847,18 @@ class _LookupScreenState extends State<LookupScreen> {
           ),
           actions: [
             TextButton(
-              onPressed: () => Navigator.pop(dialogContext),
+              onPressed: () async {
+                if (pickedImagePath != null) {
+                  await deleteLocalFileIfExists(pickedImagePath!);
+                }
+                if (pickedVideoPath != null) {
+                  await deleteLocalFileIfExists(pickedVideoPath!);
+                }
+                if (pickedDocPath != null) {
+                  await deleteLocalFileIfExists(pickedDocPath!);
+                }
+                if (dialogContext.mounted) Navigator.pop(dialogContext);
+              },
               child: const Text('Cancel'),
             ),
             FilledButton(
@@ -806,6 +869,8 @@ class _LookupScreenState extends State<LookupScreen> {
                     ? (pickedImagePath ?? '')
                     : selectedType == 'video'
                     ? (pickedVideoPath ?? '')
+                    : selectedType == 'document'
+                    ? (pickedDocPath ?? '')
                     : itemValueController.text.trim();
                 if (title.isEmpty) return;
 
@@ -1046,6 +1111,8 @@ class _TagDetailScreenState extends State<TagDetailScreen> {
     String selectedType = 'link';
     String? pickedImagePath;
     String? pickedVideoPath;
+    String? pickedDocPath;
+    String? pickedDocName;
 
     showDialog(
       context: context,
@@ -1073,6 +1140,8 @@ class _TagDetailScreenState extends State<TagDetailScreen> {
                         selectedType = value;
                         pickedImagePath = null;
                         pickedVideoPath = null;
+                        pickedDocPath = null;
+                        pickedDocName = null;
                       });
                     }
                   },
@@ -1181,6 +1250,30 @@ class _TagDetailScreenState extends State<TagDetailScreen> {
                       ],
                     ),
                   ],
+                ] else if (selectedType == 'document') ...[
+                  OutlinedButton.icon(
+                    onPressed: () async {
+                      final doc = await pickAndSaveLocalDocument();
+                      if (doc != null) {
+                        setDialogState(() {
+                          pickedDocPath = doc.path;
+                          pickedDocName = doc.name;
+                          if (labelController.text.trim().isEmpty) {
+                            labelController.text = doc.name;
+                          }
+                        });
+                      }
+                    },
+                    icon: const Icon(Icons.upload_file_outlined),
+                    label: Text(pickedDocName ?? 'Pick Document'),
+                  ),
+                  if (pickedDocName != null) ...[
+                    const SizedBox(height: 8),
+                    Text(
+                      'Selected: $pickedDocName',
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ],
                 ] else
                   TextField(
                     controller: valueController,
@@ -1197,7 +1290,18 @@ class _TagDetailScreenState extends State<TagDetailScreen> {
           ),
           actions: [
             TextButton(
-              onPressed: () => Navigator.pop(dialogContext),
+              onPressed: () async {
+                if (pickedImagePath != null) {
+                  await deleteLocalFileIfExists(pickedImagePath!);
+                }
+                if (pickedVideoPath != null) {
+                  await deleteLocalFileIfExists(pickedVideoPath!);
+                }
+                if (pickedDocPath != null) {
+                  await deleteLocalFileIfExists(pickedDocPath!);
+                }
+                if (dialogContext.mounted) Navigator.pop(dialogContext);
+              },
               child: const Text('Cancel'),
             ),
             FilledButton(
@@ -1207,6 +1311,8 @@ class _TagDetailScreenState extends State<TagDetailScreen> {
                     ? (pickedImagePath ?? '')
                     : selectedType == 'video'
                     ? (pickedVideoPath ?? '')
+                    : selectedType == 'document'
+                    ? (pickedDocPath ?? '')
                     : valueController.text.trim();
                 if (value.isEmpty) return;
 
@@ -1270,13 +1376,18 @@ class _TagDetailScreenState extends State<TagDetailScreen> {
         item.type == 'video' &&
         !item.value.startsWith('http://') &&
         !item.value.startsWith('https://');
-    final isLocalFile = isLocalImage || isLocalVideo;
+    final isLocalDoc =
+        item.type == 'document' &&
+        !item.value.startsWith('http://') &&
+        !item.value.startsWith('https://');
+    final isLocalFile = isLocalImage || isLocalVideo || isLocalDoc;
 
     final labelController = TextEditingController(text: item.label);
     final valueController = TextEditingController(
       text: isLocalFile ? '' : item.value,
     );
     String? replacementPath;
+    String? replacementName;
 
     showDialog(
       context: context,
@@ -1375,6 +1486,31 @@ class _TagDetailScreenState extends State<TagDetailScreen> {
                     replacementPath != null
                         ? 'New video: ${replacementPath!.split(Platform.pathSeparator).last}'
                         : 'Keeping current video',
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ] else if (isLocalDoc) ...[
+                  OutlinedButton.icon(
+                    onPressed: () async {
+                      final doc = await pickAndSaveLocalDocument();
+                      if (doc != null) {
+                        setDialogState(() {
+                          replacementPath = doc.path;
+                          replacementName = doc.name;
+                        });
+                      }
+                    },
+                    icon: const Icon(Icons.upload_file_outlined),
+                    label: Text(
+                      replacementName != null
+                          ? 'Selected: $replacementName'
+                          : 'Replace Document',
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  Text(
+                    replacementName != null
+                        ? 'New document will replace the current file on Save.'
+                        : 'Keeping current document',
                     overflow: TextOverflow.ellipsis,
                   ),
                 ] else
@@ -1494,6 +1630,10 @@ class _TagDetailScreenState extends State<TagDetailScreen> {
                     item.type == 'video' &&
                     !item.value.startsWith('http://') &&
                     !item.value.startsWith('https://');
+                final isLocalDoc =
+                    item.type == 'document' &&
+                    !item.value.startsWith('http://') &&
+                    !item.value.startsWith('https://');
 
                 return Card(
                   child: ListTile(
@@ -1514,6 +1654,8 @@ class _TagDetailScreenState extends State<TagDetailScreen> {
                           ? 'Image (tap to view)'
                           : isVideo
                           ? 'Video (tap to play)'
+                          : isLocalDoc
+                          ? 'Document (tap to open)'
                           : item.value,
                     ),
                     trailing: Row(
@@ -1545,6 +1687,8 @@ class _TagDetailScreenState extends State<TagDetailScreen> {
                               videoPath: item.value,
                             ),
                           )
+                        : isLocalDoc
+                        ? () => OpenFilex.open(item.value)
                         : () => openExternalUrl(context, item.value),
                   ),
                 );
