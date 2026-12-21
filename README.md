@@ -9,24 +9,26 @@ RogerTag is a local-first study-aid application that links handwritten short cod
 - **Single-Character Fuzzy Matching:** Automatically corrects a 1-character OCR misread when there is a single unambiguous match among saved tags. `(to be improved)`
 - **Multi-Media Tag Containers:** Each tag code stores a title and a list of attached media items:
   - `image` — local photos picked from the gallery or captured via camera, with thumbnail display and pinch-to-zoom preview (`InteractiveViewer`)
-  - `video` — local videos/recordings picked from gallery or captured via camera
-  - `document` — documents like pdf, docx, txt, zip, pptx etc.
+  - `video` — local videos/recordings picked from gallery or captured via camera, with inline playback via `LocalVideoPlayerDialog`
+  - `document` — local documents (`pdf`, `docx`, `txt`, `zip`, `pptx`, etc.) picked via `file_picker` and opened in the system's native viewer via `open_filex` (URL-based documents remain supported via `url_launcher`)
   - `link` — external URLs opened via `url_launcher`
   - `note` — inline text notes
-- **Offline Persistence:** Stores tag metadata as JSON in `shared_preferences` under the key `rogertag_saved_tags`, with automatic migration from legacy single-URL entries. Attached images are copied into the app's documents directory under `rogertag_images/` so they persist across restarts.
+- **Offline Persistence & Bin:** Stores tag metadata as JSON in `shared_preferences` under `rogertag_saved_tags` (with automatic migration from legacy single-URL entries) and deleted entries under `rogertag_bin` with 30-day retention, restoration, and automatic file cleanup. Attached files are copied into the app's documents directory under `rogertag_images/`, `rogertag_videos/`, and `rogertag_docs/` so they persist across restarts.
 
 ## Project Structure
 
 ```text
 rogertag/
 ├── lib/
-│   ├── main.dart            # Data models, lookup/fuzzy matcher, persistence, UI screens
-│   └── scanner_screen.dart  # Camera preview and ML Kit OCR scanning flow
-├── test/                    # Widget and unit tests
-├── android/                 # Android runner & permissions
-├── ios/                     # iOS runner & permissions
-├── linux/ macos/ windows/   # Desktop platform runners (auto-managed plugin registrants)
-├── pubspec.yaml             # Project metadata & dependencies
+│   ├── main.dart                      # Data models, lookup/fuzzy matcher, persistence, UI screens
+│   ├── scanner_screen.dart            # Camera preview and ML Kit OCR scanning flow
+│   ├── local_video_player_dialog.dart # In-app dialog for playing local video attachments
+│   └── bin_screen.dart                # 30-day Bin for restoring or permanently deleting tags/items
+├── test/                              # Widget and unit tests
+├── android/                           # Android runner & permissions
+├── ios/                               # iOS runner & permissions
+├── linux/ macos/ windows/             # Desktop platform runners (auto-managed plugin registrants)
+├── pubspec.yaml                       # Project metadata & dependencies
 └── README.md
 ```
 
@@ -35,9 +37,11 @@ rogertag/
 - `google_mlkit_text_recognition` — on-device OCR
 - `camera` — live camera feed for scanning
 - `shared_preferences` — local key-value JSON persistence
-- `url_launcher` — opening links, videos, and documents externally
-- `image_picker` — gallery and camera image selection
-- `path_provider` — permanent local storage directory for attached images
+- `url_launcher` — opening external links and web-hosted documents
+- `image_picker` — gallery and camera image/video selection
+- `file_picker` — selecting local document attachments
+- `open_filex` — opening local documents in the system viewer
+- `path_provider` — permanent local storage directories for attached media
 
 ## Getting Started
 
@@ -60,12 +64,13 @@ flutter run
 1. Tap **New Tag** to generate a 4-character code (e.g., `#A4K9`), enter a title, and optionally attach your first media item.
 2. Write the generated code onto your notebook or physical paper.
 3. Tap **Scan** to read the code with your camera, or type it manually into the lookup field.
-4. Tap any tag card to view, open, add, or remove attached media items.
+4. Tap any tag card to view, open, edit, add, or remove attached media items. Deleted tags and attachments move to the **Bin** for 30 days before permanent removal.
 
 ## Roadmap
 
 - Edit Media eg. notes in saved tags ✅
 - Add local video file support ✅
+- Add local document file support (`file_picker` + `open_filex`) ✅
+- Add confirmation dialog and 30-day Bin for deleting/restoring tags and attachments ✅
 - Image cropping and contrast preprocessing to improve OCR accuracy on ruled paper 🟡
 - Export/backup of saved tags 🟡
-- Add confirmation dialog for deleting tags or attachments in tags ✅
