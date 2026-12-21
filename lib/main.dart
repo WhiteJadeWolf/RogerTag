@@ -559,22 +559,66 @@ class _LookupScreenState extends State<LookupScreen> {
     await _saveBin();
   }
 
-  void _restoreBinEntry(BinnedEntry entry) {
+  String _restoreBinEntry(BinnedEntry entry) {
+    String message = 'Restored from Bin.';
+
     setState(() {
       if (entry.kind == 'tag' && entry.tag != null) {
         _tags[entry.tag!.code] = entry.tag!;
+        _bin.removeWhere((e) => e.id == entry.id);
+        message = 'Restored tag "${entry.tag!.title}" (${entry.tag!.code}).';
       } else if (entry.kind == 'item' &&
           entry.item != null &&
           entry.parentTagCode != null) {
-        final parent = _tags[entry.parentTagCode!];
-        if (parent != null) {
-          parent.items.add(entry.item!);
+        final parentCode = entry.parentTagCode!;
+        final activeParent = _tags[parentCode];
+
+        if (activeParent != null) {
+          // parent tag still active
+          activeParent.items.add(entry.item!);
+          _bin.removeWhere((e) => e.id == entry.id);
+          message =
+              'Restored "${entry.item!.label}" to "${activeParent.title}" ($parentCode).';
+        } else {
+          // parent tag also in Bin
+          final binnedParentIndex = _bin.indexWhere(
+            (e) => e.kind == 'tag' && e.tag?.code == parentCode,
+          );
+
+          if (binnedParentIndex != -1) {
+            final binnedParentEntry = _bin[binnedParentIndex];
+            final restoredTag = binnedParentEntry.tag!;
+            restoredTag.items.add(entry.item!);
+
+            _tags[parentCode] = restoredTag;
+            _bin.removeWhere(
+              (e) => e.id == entry.id || e.id == binnedParentEntry.id,
+            );
+            message =
+                'Restored "${entry.item!.label}" along with its parent tag "${restoredTag.title}" ($parentCode).';
+          } else {
+            // Fallback: parent tag was permanently deleted — recreate it so the item isn't stranded
+            final newCode = _tags.containsKey(parentCode)
+                ? _generateCode()
+                : parentCode;
+            final title = entry.parentTagTitle ?? 'Restored Tag';
+
+            _tags[newCode] = RogerTag(
+              code: newCode,
+              title: title,
+              items: [entry.item!],
+            );
+            _bin.removeWhere((e) => e.id == entry.id);
+            message =
+                'Parent tag was deleted, so "${entry.item!.label}" was restored to a new tag "$title" ($newCode).';
+          }
         }
       }
       _bin.removeWhere((e) => e.id == entry.id);
     });
     _saveTags();
     _saveBin();
+    return message;
   }
 
   void _showAddTagDialog() {

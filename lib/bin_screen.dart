@@ -4,7 +4,7 @@ import 'main.dart';
 
 class BinScreen extends StatefulWidget {
   final List<BinnedEntry> entries;
-  final void Function(BinnedEntry entry) onRestore;
+  final String Function(BinnedEntry entry) onRestore;
   final Future<void> Function(BinnedEntry entry) onDeleteForever;
   final Future<void> Function() onEmptyBin;
 
@@ -82,8 +82,11 @@ class _BinScreenState extends State<BinScreen> {
                         icon: const Icon(Icons.restore),
                         tooltip: 'Restore',
                         onPressed: () {
-                          widget.onRestore(entry);
+                          final message = widget.onRestore(entry);
                           setState(() {});
+                          ScaffoldMessenger.of(
+                            context,
+                          ).showSnackBar(SnackBar(content: Text(message)));
                         },
                       ),
                       IconButton(
