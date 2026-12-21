@@ -64,7 +64,7 @@ flutter run
 
 ## Roadmap
 
-- Edit Media eg. notes in saved tags 🟡
+- Edit Media eg. notes in saved tags ✅
 - Add local video file support ✅
 - Image cropping and contrast preprocessing to improve OCR accuracy on ruled paper 🟡
 - Export/backup of saved tags 🟡
