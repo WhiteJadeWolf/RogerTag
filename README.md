@@ -10,7 +10,7 @@ RogerTag is a local-first study-aid application that links handwritten short cod
 - **Multi-Media Tag Containers:** Each tag code stores a title and a list of attached media items:
   - `image` — local photos picked from the gallery or captured via camera, with thumbnail display and pinch-to-zoom preview (`InteractiveViewer`)
   - `video` — local videos/recordings picked from gallery or captured via camera
-  - `document` — external docs, slides, or cheat sheets
+  - `document` — documents like pdf, docx, txt, zip, pptx etc.
   - `link` — external URLs opened via `url_launcher`
   - `note` — inline text notes
 - **Offline Persistence:** Stores tag metadata as JSON in `shared_preferences` under the key `rogertag_saved_tags`, with automatic migration from legacy single-URL entries. Attached images are copied into the app's documents directory under `rogertag_images/` so they persist across restarts.
