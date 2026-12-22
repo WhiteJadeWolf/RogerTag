@@ -72,5 +72,6 @@ flutter run
 - Add local video file support ✅
 - Add local document file support (`file_picker` + `open_filex`) ✅
 - Add confirmation dialog and 30-day Bin for deleting/restoring tags and attachments ✅
+- Reorder Tags and attachments in a tag 🟡
 - Image cropping and contrast preprocessing to improve OCR accuracy on ruled paper 🟡
 - Export/backup of saved tags 🟡
