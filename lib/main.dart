@@ -920,22 +920,48 @@ class _LookupScreenState extends State<LookupScreen> {
     final subtitleText = count == 1
         ? '1 item attached'
         : '$count items attached';
+    final colorScheme = Theme.of(context).colorScheme;
 
     return Card(
       color: highlighted
-          ? Theme.of(
-              context,
-            ).colorScheme.primaryContainer.withValues(alpha: 0.35)
+          ? colorScheme.primaryContainer.withValues(alpha: 0.35)
           : null,
       child: ListTile(
-        leading: CircleAvatar(
-          child: Text(
-            tag.code.replaceFirst('#', '').substring(0, 2),
-            style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold),
+        leading: Container(
+          width: 78,
+          height: 40,
+          alignment: Alignment.center,
+          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 8),
+          decoration: BoxDecoration(
+            color: colorScheme.primaryContainer,
+            borderRadius: BorderRadius.circular(7),
+          ),
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Text(
+              tag.code,
+              maxLines: 1,
+              style: TextStyle(
+                fontSize: 13,
+                fontWeight: FontWeight.bold,
+                color: colorScheme.onPrimaryContainer,
+                letterSpacing: 0.5,
+              ),
+            ),
           ),
         ),
-        title: Text('${tag.code}  •  ${tag.title}'),
-        subtitle: Text(subtitleText),
+        title: Text(
+          tag.title,
+          maxLines: 1,
+          softWrap: false,
+          overflow: TextOverflow.fade,
+        ),
+        subtitle: Text(
+          subtitleText,
+          style: TextStyle(
+            color: colorScheme.onSurfaceVariant.withValues(alpha: 0.6),
+          ),
+        ),
         trailing: IconButton(
           icon: const Icon(Icons.delete_outline),
           tooltip: 'Move to Bin',
@@ -1595,9 +1621,45 @@ class _TagDetailScreenState extends State<TagDetailScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final colorScheme = Theme.of(context).colorScheme;
+
     return Scaffold(
       appBar: AppBar(
-        title: Text('${widget.tag.code}  •  ${widget.tag.title}'),
+        title: Row(
+          children: [
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+              decoration: BoxDecoration(
+                color: colorScheme.primaryContainer,
+                borderRadius: BorderRadius.circular(7),
+              ),
+              child: Text(
+                widget.tag.code,
+                style: TextStyle(
+                  fontSize: 14,
+                  fontWeight: FontWeight.bold,
+                  color: colorScheme.onPrimaryContainer,
+                  letterSpacing: 0.5,
+                ),
+              ),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Tooltip(
+                message: widget.tag.title,
+                triggerMode: TooltipTriggerMode.tap,
+                preferBelow: true,
+                showDuration: const Duration(seconds: 3),
+                child: Text(
+                  widget.tag.title,
+                  maxLines: 1,
+                  softWrap: false,
+                  overflow: TextOverflow.fade,
+                ),
+              ),
+            ),
+          ],
+        ),
         actions: [
           IconButton(
             icon: const Icon(Icons.edit_outlined),
@@ -1664,6 +1726,11 @@ class _TagDetailScreenState extends State<TagDetailScreen> {
                           : isLocalDoc
                           ? 'Document (tap to open)'
                           : item.value,
+                      style: TextStyle(
+                        color: colorScheme.onSurfaceVariant.withValues(
+                          alpha: 0.6,
+                        ),
+                      ),
                     ),
                     trailing: Row(
                       mainAxisSize: MainAxisSize.min,
