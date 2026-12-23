@@ -63,6 +63,7 @@ class _LookupScreenState extends State<LookupScreen> {
 
   RogerTag? _result;
   String _statusMessage = 'Scan a code, type one, or pick a saved tag below';
+  bool _favoritesOnly = false;
 
   @override
   void initState() {
@@ -155,6 +156,15 @@ class _LookupScreenState extends State<LookupScreen> {
     await prefs.setString(_storageKey, jsonEncode(serialized));
   }
 
+  void _toggleFavorite(String code) {
+    final tag = _tags[code];
+    if (tag == null) return;
+    setState(() {
+      tag.isFavorite = !tag.isFavorite;
+    });
+    _saveTags();
+  }
+
   Future<void> _openScanner() async {
     final scannedCode = await Navigator.push<String>(
       context,
@@ -234,6 +244,7 @@ class _LookupScreenState extends State<LookupScreen> {
             });
             _saveTags();
           },
+          onToggleFavorite: () => _toggleFavorite(tag.code),
         ),
       ),
     );
@@ -800,10 +811,25 @@ class _LookupScreenState extends State<LookupScreen> {
             color: colorScheme.onSurfaceVariant.withValues(alpha: 0.6),
           ),
         ),
-        trailing: IconButton(
-          icon: const Icon(Icons.delete_outline),
-          tooltip: 'Move to Bin',
-          onPressed: () => _deleteTag(tag.code),
+        trailing: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            IconButton(
+              icon: Icon(
+                tag.isFavorite ? Icons.star : Icons.star_border,
+                color: tag.isFavorite ? Colors.amber : null,
+              ),
+              tooltip: tag.isFavorite
+                  ? 'Remove from Favorites'
+                  : 'Add to Favorites',
+              onPressed: () => _toggleFavorite(tag.code),
+            ),
+            IconButton(
+              icon: const Icon(Icons.delete_outline),
+              tooltip: 'Move to Bin',
+              onPressed: () => _deleteTag(tag.code),
+            ),
+          ],
         ),
         onTap: () => _openTagDetail(tag),
       ),
@@ -812,7 +838,12 @@ class _LookupScreenState extends State<LookupScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final savedTagsList = _tags.values.toList().reversed.toList();
+    final savedTagsList = _tags.values.toList().reversed.toList()
+      ..sort((a, b) => (b.isFavorite ? 1 : 0) - (a.isFavorite ? 1 : 0));
+
+    final displayedTags = _favoritesOnly
+        ? savedTagsList.where((t) => t.isFavorite).toList()
+        : savedTagsList;
 
     return Scaffold(
       appBar: AppBar(
@@ -890,24 +921,47 @@ class _LookupScreenState extends State<LookupScreen> {
               _buildTagCard(_result!, highlighted: true),
             ],
             const SizedBox(height: 20),
-            Text(
-              'Saved Tags (${savedTagsList.length})',
-              style: Theme.of(context).textTheme.titleMedium,
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Text(
+                  _favoritesOnly
+                      ? 'Favorites (${displayedTags.length})'
+                      : 'Saved Tags (${savedTagsList.length})',
+                  style: Theme.of(context).textTheme.titleMedium,
+                ),
+                FilterChip(
+                  label: const Text('Favorites'),
+                  showCheckmark: false,
+                  avatar: Icon(
+                    _favoritesOnly ? Icons.star : Icons.star_border,
+                    size: 16,
+                    color: _favoritesOnly ? Colors.amber : null,
+                  ),
+                  selected: _favoritesOnly,
+                  onSelected: (selected) {
+                    setState(() => _favoritesOnly = selected);
+                  },
+                ),
+              ],
             ),
             const SizedBox(height: 8),
             Expanded(
-              child: savedTagsList.isEmpty
+              child: displayedTags.isEmpty
                   ? Center(
                       child: Text(
-                        'No saved tags yet. Tap "New Tag" to create one.',
+                        _favoritesOnly
+                            ? 'No favorite tags yet. Tap the star icon on a tag to pin it.'
+                            : 'No saved tags yet. Tap "New Tag" to create one.',
                         style: TextStyle(color: Colors.grey[500]),
+                        textAlign: TextAlign.center,
                       ),
                     )
                   : ListView.builder(
                       padding: const EdgeInsets.only(bottom: 80),
-                      itemCount: savedTagsList.length,
+                      itemCount: displayedTags.length,
                       itemBuilder: (context, index) {
-                        return _buildTagCard(savedTagsList[index]);
+                        return _buildTagCard(displayedTags[index]);
                       },
                     ),
             ),
