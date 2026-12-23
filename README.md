@@ -88,4 +88,5 @@ flutter run
 - Add local document file support (`file_picker` + `open_filex`) ✅
 - Add confirmation dialog and 30-day Bin for deleting/restoring tags and attachments ✅
 - Reorder Tags and Attachments in Tag Detail 🟡
+- Favorite Tags 🟡
 - Export/backup of saved tags 🟡
