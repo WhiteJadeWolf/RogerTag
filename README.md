@@ -7,13 +7,14 @@ RogerTag is a local-first study-aid application that links handwritten short cod
 - **OCR Tag Scanning:** Uses the device camera and Google ML Kit text recognition to scan handwritten 4-character alphanumeric tags directly from paper.
 - **Unambiguous Code Generation:** Generates codes using a 26-character safe alphabet (`ABCDEFGHJKMNPQRTWXY2346789`, excluding lookalikes such as `0`/`O` and `1`/`I`), yielding `26^4 = 456,976` unique combinations prefixed with `#`.
 - **Single-Character Fuzzy Matching:** Automatically corrects a 1-character OCR misread when there is a single unambiguous match among saved tags. `(to be improved)`
-- **Multi-Media Tag Containers:** Each tag code stores a title and a list of attached media items:
+- **Multi-Media Tag Containers & Reordering:** Each tag code stores a title and a list of attached media items that can be reordered via drag-and-drop handles:
   - `image` — local photos picked from the gallery or captured via camera, with thumbnail display and pinch-to-zoom preview (`InteractiveViewer`)
   - `video` — local videos/recordings picked from gallery or captured via camera, with inline playback via `LocalVideoPlayerDialog`
   - `document` — local documents (`pdf`, `docx`, `txt`, `zip`, `pptx`, etc.) picked via `file_picker` and opened in the system's native viewer via `open_filex` (URL-based documents remain supported via `url_launcher`)
   - `link` — external URLs opened via `url_launcher`
   - `note` — inline text notes
-- **Offline Persistence & Bin:** Stores tag metadata as JSON in `shared_preferences` under `rogertag_saved_tags` (with automatic migration from legacy single-URL entries) and deleted entries under `rogertag_bin` with 30-day retention, restoration, and automatic file cleanup. Attached files are copied into the app's documents directory under `rogertag_images/`, `rogertag_videos/`, and `rogertag_docs/` so they persist across restarts.
+- **Favorite Tags & Filtering:** Star important tags from either the home screen or tag detail header to pin them to the top of the list, and toggle the **Favorites** filter chip to view only starred tags.
+- **Offline Persistence & Bin:** Stores tag metadata (including `isFavorite` and attachment array order) as JSON in `shared_preferences` under `rogertag_saved_tags` (with automatic migration from legacy single-URL entries) and deleted entries under `rogertag_bin` with 30-day retention, restoration, and automatic file cleanup. Attached files are copied into the app's documents directory under `rogertag_images/`, `rogertag_videos/`, and `rogertag_docs/` so they persist across restarts.
 
 ## Project Structure
 
@@ -77,7 +78,7 @@ flutter run
 1. Tap **New Tag** to generate a 4-character code (e.g., `#A4K9`), enter a title, and optionally attach your first media item.
 2. Write the generated code onto your notebook or physical paper.
 3. Tap **Scan** to read the code with your camera, or type it manually into the lookup field.
-4. Tap any tag card to view, open, edit, add, or remove attached media items. Deleted tags and attachments move to the **Bin** for 30 days before permanent removal.
+4. Tap any tag card to view, open, edit, add, reorder or remove attached media items. Deleted tags and attachments move to the **Bin** for 30 days before permanent removal.
 
 ## Roadmap
 
@@ -87,6 +88,5 @@ flutter run
 - Add local video file support ✅
 - Add local document file support (`file_picker` + `open_filex`) ✅
 - Add confirmation dialog and 30-day Bin for deleting/restoring tags and attachments ✅
-- Reorder Tags and Attachments in Tag Detail ✅
-- Favorite Tags ✅
+- Image cropping and contrast preprocessing to improve OCR accuracy on ruled paper 🟡
 - Export/backup of saved tags 🟡
