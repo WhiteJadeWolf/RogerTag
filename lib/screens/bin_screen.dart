@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 
-import 'main.dart';
+import '../models/binned_entry.dart';
+import '../models/media_item.dart';
+import '../widgets/confirm_delete_dialog.dart';
 
 class BinScreen extends StatefulWidget {
   final List<BinnedEntry> entries;
