@@ -20,15 +20,28 @@ RogerTag is a local-first study-aid application that links handwritten short cod
 ```text
 rogertag/
 ├── lib/
-│   ├── main.dart                      # Data models, lookup/fuzzy matcher, persistence, UI screens
-│   ├── scanner_screen.dart            # Camera preview and ML Kit OCR scanning flow
-│   ├── local_video_player_dialog.dart # In-app dialog for playing local video attachments
-│   └── bin_screen.dart                # 30-day Bin for restoring or permanently deleting tags/items
-├── test/                              # Widget and unit tests
-├── android/                           # Android runner & permissions
-├── ios/                               # iOS runner & permissions
-├── linux/ macos/ windows/             # Desktop platform runners (auto-managed plugin registrants)
-├── pubspec.yaml                       # Project metadata & dependencies
+│   ├── main.dart                                 # App entry point & RogerTagApp
+│   ├── models/
+│   │   ├── binned_entry.dart                     # BinnedEntry model & 30-day expiry logic
+│   │   ├── media_item.dart                       # MediaItem model & icon/label/local helpers
+│   │   └── roger_tag.dart                        # RogerTag model & JSON serialization
+│   ├── screens/
+│   │   ├── bin_screen.dart                       # 30-day Bin for restoring or permanently deleting tags/items
+│   │   ├── lookup_screen.dart                    # Home screen, fuzzy matcher, persistence, & tag creation
+│   │   ├── scanner_screen.dart                   # Camera preview and ML Kit OCR scanning flow
+│   │   └── tag_detail_screen.dart                # Tag detail view, media list, & add/edit media dialogs
+│   ├── services/
+│   │   └── media_file_service.dart               # Multi/single file picking, local storage, cleanup, & URL launcher
+│   └── widgets/
+│       ├── confirm_delete_dialog.dart            # Reusable delete confirmation dialog
+│       └── local_video_player_dialog.dart        # In-app dialog for playing local video attachments
+├── test/                                         # Widget and unit tests
+│   └── widget_test.dart
+├── android/                                      # Android runner & permissions
+├── ios/                                          # iOS runner & permissions
+├── web/                                          # Web platform runner
+├── linux/ macos/ windows/                        # Desktop platform runners (auto-managed plugin registrants)
+├── pubspec.yaml                                  # Project metadata & dependencies
 └── README.md
 ```
 
@@ -68,10 +81,11 @@ flutter run
 
 ## Roadmap
 
+- Multi-select attachment support for images, videos, and documents ✅
+- Modularize codebase ✅
 - Edit Media eg. notes in saved tags ✅
 - Add local video file support ✅
 - Add local document file support (`file_picker` + `open_filex`) ✅
 - Add confirmation dialog and 30-day Bin for deleting/restoring tags and attachments ✅
-- Reorder Tags and attachments in a tag 🟡
 - Image cropping and contrast preprocessing to improve OCR accuracy on ruled paper 🟡
 - Export/backup of saved tags 🟡
