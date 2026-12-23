@@ -139,10 +139,21 @@ Future<void> openExternalUrl(BuildContext context, String rawUrl) async {
   }
 }
 
-Future<String?> pickAndSaveLocalImage(ImageSource source) async {
+Future<List<String>> pickAndSaveLocalImages(
+  ImageSource source, {
+  bool allowMultiple = true,
+}) async {
   final picker = ImagePicker();
-  final picked = await picker.pickImage(source: source, imageQuality: 85);
-  if (picked == null) return null;
+  final List<XFile> pickedList;
+
+  if (source == ImageSource.camera || !allowMultiple) {
+    final single = await picker.pickImage(source: source, imageQuality: 85);
+    if (single == null) return [];
+    pickedList = [single];
+  } else {
+    pickedList = await picker.pickMultiImage(imageQuality: 85);
+    if (pickedList.isEmpty) return [];
+  }
 
   final docsDir = await getApplicationDocumentsDirectory();
   final imagesDir = Directory('${docsDir.path}/rogertag_images');
@@ -150,36 +161,72 @@ Future<String?> pickAndSaveLocalImage(ImageSource source) async {
     await imagesDir.create(recursive: true);
   }
 
-  final fileName =
-      'img_${DateTime.now().millisecondsSinceEpoch}_${picked.name}';
-  final savedFile = await File(picked.path).copy('${imagesDir.path}/$fileName');
-  return savedFile.path;
+  final savedPaths = <String>[];
+  for (var i = 0; i < pickedList.length; i++) {
+    final picked = pickedList[i];
+    final fileName =
+        'img_${DateTime.now().microsecondsSinceEpoch}_${i}_${picked.name}';
+    final savedFile = await File(
+      picked.path,
+    ).copy('${imagesDir.path}/$fileName');
+    savedPaths.add(savedFile.path);
+  }
+  return savedPaths;
 }
 
-Future<String?> pickAndSaveLocalVideo(ImageSource source) async {
-  final picker = ImagePicker();
-  final picked = await picker.pickVideo(source: source);
-  if (picked == null) return null;
-
+Future<List<String>> pickAndSaveLocalVideos(
+  ImageSource source, {
+  bool allowMultiple = true,
+}) async {
   final docsDir = await getApplicationDocumentsDirectory();
   final videosDir = Directory('${docsDir.path}/rogertag_videos');
   if (!await videosDir.exists()) {
     await videosDir.create(recursive: true);
   }
 
-  final fileName =
-      'vid_${DateTime.now().millisecondsSinceEpoch}_${picked.name}';
-  final savedFile = await File(picked.path).copy('${videosDir.path}/$fileName');
-  return savedFile.path;
+  final savedPaths = <String>[];
+  if (source == ImageSource.camera || !allowMultiple) {
+    final picker = ImagePicker();
+    final picked = await picker.pickVideo(source: source);
+    if (picked == null) return [];
+
+    final fileName =
+        'vid_${DateTime.now().microsecondsSinceEpoch}_0_${picked.name}';
+    final savedFile = await File(
+      picked.path,
+    ).copy('${videosDir.path}/$fileName');
+    savedPaths.add(savedFile.path);
+  } else {
+    final files = await FilePicker.pickFiles(type: FileType.video);
+    if (files.isEmpty) return [];
+
+    for (var i = 0; i < files.length; i++) {
+      final file = files[i];
+      if (file.path == null) continue;
+
+      final fileName =
+          'vid_${DateTime.now().microsecondsSinceEpoch}_${i}_${file.name}';
+      final savedFile = await File(
+        file.path!,
+      ).copy('${videosDir.path}/$fileName');
+      savedPaths.add(savedFile.path);
+    }
+  }
+  return savedPaths;
 }
 
-Future<({String path, String name})?> pickAndSaveLocalDocument() async {
-  final result = await FilePicker.pickFiles(type: FileType.any);
-  if (result.isEmpty) return null;
-
-  final picked = result.first;
-  final sourcePath = picked.path;
-  if (sourcePath == null) return null;
+Future<List<({String path, String name})>> pickAndSaveLocalDocuments({
+  bool allowMultiple = true,
+}) async {
+  final List<PlatformFile> files;
+  if (!allowMultiple) {
+    final single = await FilePicker.pickFile(type: FileType.any);
+    if (single == null) return [];
+    files = [single];
+  } else {
+    files = await FilePicker.pickFiles(type: FileType.any);
+    if (files.isEmpty) return [];
+  }
 
   final appDir = await getApplicationDocumentsDirectory();
   final docsDir = Directory(
@@ -189,11 +236,19 @@ Future<({String path, String name})?> pickAndSaveLocalDocument() async {
     await docsDir.create(recursive: true);
   }
 
-  final fileName = '${DateTime.now().millisecondsSinceEpoch}_${picked.name}';
-  final destPath = '${docsDir.path}${Platform.pathSeparator}$fileName';
-  await File(sourcePath).copy(destPath);
+  final savedDocs = <({String path, String name})>[];
+  for (var i = 0; i < files.length; i++) {
+    final picked = files[i];
+    final sourcePath = picked.path;
+    if (sourcePath == null) continue;
 
-  return (path: destPath, name: picked.name);
+    final fileName =
+        '${DateTime.now().microsecondsSinceEpoch}_${i}_${picked.name}';
+    final destPath = '${docsDir.path}${Platform.pathSeparator}$fileName';
+    await File(sourcePath).copy(destPath);
+    savedDocs.add((path: destPath, name: picked.name));
+  }
+  return savedDocs;
 }
 
 Future<bool> confirmDeleteDialog(
@@ -657,10 +712,10 @@ class _LookupScreenState extends State<LookupScreen> {
     final itemLabelController = TextEditingController();
     final itemValueController = TextEditingController();
     String selectedType = 'link';
-    String? pickedImagePath;
-    String? pickedVideoPath;
-    String? pickedDocPath;
-    String? pickedDocName;
+    List<String> pickedImagePaths = [];
+    List<String> pickedVideoPaths = [];
+    List<String> pickedDocPaths = [];
+    List<String> pickedDocNames = [];
 
     showDialog(
       context: context,
@@ -696,10 +751,10 @@ class _LookupScreenState extends State<LookupScreen> {
                     if (value != null) {
                       setDialogState(() {
                         selectedType = value;
-                        pickedImagePath = null;
-                        pickedVideoPath = null;
-                        pickedDocPath = null;
-                        pickedDocName = null;
+                        pickedImagePaths.clear();
+                        pickedVideoPaths.clear();
+                        pickedDocPaths.clear();
+                        pickedDocNames.clear();
                       });
                     }
                   },
@@ -719,11 +774,13 @@ class _LookupScreenState extends State<LookupScreen> {
                       Expanded(
                         child: OutlinedButton.icon(
                           onPressed: () async {
-                            final path = await pickAndSaveLocalImage(
+                            final paths = await pickAndSaveLocalImages(
                               ImageSource.gallery,
                             );
-                            if (path != null) {
-                              setDialogState(() => pickedImagePath = path);
+                            if (paths.isNotEmpty) {
+                              setDialogState(
+                                () => pickedImagePaths.addAll(paths),
+                              );
                             }
                           },
                           icon: const Icon(Icons.photo_library_outlined),
@@ -734,11 +791,13 @@ class _LookupScreenState extends State<LookupScreen> {
                       Expanded(
                         child: OutlinedButton.icon(
                           onPressed: () async {
-                            final path = await pickAndSaveLocalImage(
+                            final paths = await pickAndSaveLocalImages(
                               ImageSource.camera,
                             );
-                            if (path != null) {
-                              setDialogState(() => pickedImagePath = path);
+                            if (paths.isNotEmpty) {
+                              setDialogState(
+                                () => pickedImagePaths.addAll(paths),
+                              );
                             }
                           },
                           icon: const Icon(Icons.camera_alt_outlined),
@@ -747,16 +806,62 @@ class _LookupScreenState extends State<LookupScreen> {
                       ),
                     ],
                   ),
-                  if (pickedImagePath != null) ...[
+                  if (pickedImagePaths.isNotEmpty) ...[
                     const SizedBox(height: 12),
-                    ClipRRect(
-                      borderRadius: BorderRadius.circular(8),
-                      child: Image.file(
-                        File(pickedImagePath!),
-                        height: 140,
-                        width: 260,
-                        fit: BoxFit.cover,
+                    SizedBox(
+                      height: 100,
+                      width: 260,
+                      child: ListView.separated(
+                        scrollDirection: Axis.horizontal,
+                        itemCount: pickedImagePaths.length,
+                        separatorBuilder: (_, _) => const SizedBox(width: 8),
+                        itemBuilder: (context, index) {
+                          final imgPath = pickedImagePaths[index];
+                          return Stack(
+                            children: [
+                              ClipRRect(
+                                borderRadius: BorderRadius.circular(8),
+                                child: Image.file(
+                                  File(imgPath),
+                                  height: 100,
+                                  width: 100,
+                                  fit: BoxFit.cover,
+                                ),
+                              ),
+                              Positioned(
+                                top: 4,
+                                right: 4,
+                                child: GestureDetector(
+                                  onTap: () async {
+                                    final removed = pickedImagePaths[index];
+                                    setDialogState(
+                                      () => pickedImagePaths.removeAt(index),
+                                    );
+                                    await deleteLocalFileIfExists(removed);
+                                  },
+                                  child: Container(
+                                    padding: const EdgeInsets.all(2),
+                                    decoration: const BoxDecoration(
+                                      color: Colors.black54,
+                                      shape: BoxShape.circle,
+                                    ),
+                                    child: const Icon(
+                                      Icons.close,
+                                      size: 16,
+                                      color: Colors.white,
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ],
+                          );
+                        },
                       ),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      '${pickedImagePaths.length} image(s) selected',
+                      style: Theme.of(context).textTheme.bodySmall,
                     ),
                   ],
                 ] else if (selectedType == 'video') ...[
@@ -765,11 +870,13 @@ class _LookupScreenState extends State<LookupScreen> {
                       Expanded(
                         child: OutlinedButton.icon(
                           onPressed: () async {
-                            final path = await pickAndSaveLocalVideo(
+                            final paths = await pickAndSaveLocalVideos(
                               ImageSource.gallery,
                             );
-                            if (path != null) {
-                              setDialogState(() => pickedVideoPath = path);
+                            if (paths.isNotEmpty) {
+                              setDialogState(
+                                () => pickedVideoPaths.addAll(paths),
+                              );
                             }
                           },
                           icon: const Icon(Icons.video_library_outlined),
@@ -780,11 +887,13 @@ class _LookupScreenState extends State<LookupScreen> {
                       Expanded(
                         child: OutlinedButton.icon(
                           onPressed: () async {
-                            final path = await pickAndSaveLocalVideo(
+                            final paths = await pickAndSaveLocalVideos(
                               ImageSource.camera,
                             );
-                            if (path != null) {
-                              setDialogState(() => pickedVideoPath = path);
+                            if (paths.isNotEmpty) {
+                              setDialogState(
+                                () => pickedVideoPaths.addAll(paths),
+                              );
                             }
                           },
                           icon: const Icon(Icons.videocam_outlined),
@@ -793,44 +902,102 @@ class _LookupScreenState extends State<LookupScreen> {
                       ),
                     ],
                   ),
-                  if (pickedVideoPath != null) ...[
+                  if (pickedVideoPaths.isNotEmpty) ...[
                     const SizedBox(height: 12),
-                    Row(
-                      children: [
-                        const Icon(Icons.check_circle_outline, size: 18),
-                        const SizedBox(width: 8),
-                        Expanded(
-                          child: Text(
-                            'Video selected (${pickedVideoPath!.split(Platform.pathSeparator).last})',
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                        ),
-                      ],
+                    Text(
+                      '${pickedVideoPaths.length} video(s) selected',
+                      style: Theme.of(context).textTheme.bodySmall,
                     ),
+                    const SizedBox(height: 6),
+                    ...pickedVideoPaths.asMap().entries.map((entry) {
+                      final index = entry.key;
+                      final videoPath = entry.value;
+                      return Row(
+                        children: [
+                          const Icon(Icons.check_circle_outline, size: 18),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: Text(
+                              videoPath.split(Platform.pathSeparator).last,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ),
+                          IconButton(
+                            icon: const Icon(Icons.close, size: 18),
+                            padding: EdgeInsets.zero,
+                            constraints: const BoxConstraints(),
+                            onPressed: () async {
+                              final removed = pickedVideoPaths[index];
+                              setDialogState(
+                                () => pickedVideoPaths.removeAt(index),
+                              );
+                              await deleteLocalFileIfExists(removed);
+                            },
+                          ),
+                        ],
+                      );
+                    }),
                   ],
                 ] else if (selectedType == 'document') ...[
                   OutlinedButton.icon(
                     onPressed: () async {
-                      final doc = await pickAndSaveLocalDocument();
-                      if (doc != null) {
+                      final docs = await pickAndSaveLocalDocuments();
+                      if (docs.isNotEmpty) {
                         setDialogState(() {
-                          pickedDocPath = doc.path;
-                          pickedDocName = doc.name;
-                          if (itemLabelController.text.trim().isEmpty) {
-                            itemLabelController.text = doc.name;
+                          for (final doc in docs) {
+                            pickedDocPaths.add(doc.path);
+                            pickedDocNames.add(doc.name);
+                          }
+                          if (itemLabelController.text.trim().isEmpty &&
+                              pickedDocNames.length == 1) {
+                            itemLabelController.text = pickedDocNames.first;
                           }
                         });
                       }
                     },
                     icon: const Icon(Icons.upload_file_outlined),
-                    label: Text(pickedDocName ?? 'Pick Document'),
-                  ),
-                  if (pickedDocName != null) ...[
-                    const SizedBox(height: 8),
-                    Text(
-                      'Selected: $pickedDocName',
-                      overflow: TextOverflow.ellipsis,
+                    label: Text(
+                      pickedDocNames.isEmpty
+                          ? 'Pick Document(s)'
+                          : 'Add More Document(s)',
                     ),
+                  ),
+                  if (pickedDocNames.isNotEmpty) ...[
+                    const SizedBox(height: 12),
+                    Text(
+                      '${pickedDocNames.length} document(s) selected',
+                      style: Theme.of(context).textTheme.bodySmall,
+                    ),
+                    const SizedBox(height: 6),
+                    ...pickedDocNames.asMap().entries.map((entry) {
+                      final index = entry.key;
+                      final docName = entry.value;
+                      return Row(
+                        children: [
+                          const Icon(Icons.check_circle_outline, size: 18),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: Text(
+                              docName,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ),
+                          IconButton(
+                            icon: const Icon(Icons.close, size: 18),
+                            padding: EdgeInsets.zero,
+                            constraints: const BoxConstraints(),
+                            onPressed: () async {
+                              final removedPath = pickedDocPaths[index];
+                              setDialogState(() {
+                                pickedDocPaths.removeAt(index);
+                                pickedDocNames.removeAt(index);
+                              });
+                              await deleteLocalFileIfExists(removedPath);
+                            },
+                          ),
+                        ],
+                      );
+                    }),
                   ],
                 ] else
                   TextField(
@@ -849,14 +1016,12 @@ class _LookupScreenState extends State<LookupScreen> {
           actions: [
             TextButton(
               onPressed: () async {
-                if (pickedImagePath != null) {
-                  await deleteLocalFileIfExists(pickedImagePath!);
-                }
-                if (pickedVideoPath != null) {
-                  await deleteLocalFileIfExists(pickedVideoPath!);
-                }
-                if (pickedDocPath != null) {
-                  await deleteLocalFileIfExists(pickedDocPath!);
+                for (final path in [
+                  ...pickedImagePaths,
+                  ...pickedVideoPaths,
+                  ...pickedDocPaths,
+                ]) {
+                  await deleteLocalFileIfExists(path);
                 }
                 if (dialogContext.mounted) Navigator.pop(dialogContext);
               },
@@ -866,26 +1031,36 @@ class _LookupScreenState extends State<LookupScreen> {
               onPressed: () {
                 final title = titleController.text.trim();
                 final itemLabel = itemLabelController.text.trim();
-                final itemValue = selectedType == 'image'
-                    ? (pickedImagePath ?? '')
-                    : selectedType == 'video'
-                    ? (pickedVideoPath ?? '')
-                    : selectedType == 'document'
-                    ? (pickedDocPath ?? '')
-                    : itemValueController.text.trim();
                 if (title.isEmpty) return;
+
+                final List<String> itemValues;
+                if (selectedType == 'image') {
+                  itemValues = pickedImagePaths;
+                } else if (selectedType == 'video') {
+                  itemValues = pickedVideoPaths;
+                } else if (selectedType == 'document') {
+                  itemValues = pickedDocPaths;
+                } else {
+                  final textValue = itemValueController.text.trim();
+                  itemValues = textValue.isEmpty ? [] : [textValue];
+                }
 
                 final newCode = _generateCode();
                 final initialItems = <MediaItem>[];
-                if (itemValue.isNotEmpty) {
+                for (var i = 0; i < itemValues.length; i++) {
+                  final value = itemValues[i];
+                  if (value.isEmpty) continue;
+
+                  final label = itemLabel.isNotEmpty
+                      ? (itemValues.length > 1
+                            ? '$itemLabel ${i + 1}'
+                            : itemLabel)
+                      : (selectedType == 'document'
+                            ? pickedDocNames[i]
+                            : labelForMediaType(selectedType));
+
                   initialItems.add(
-                    MediaItem(
-                      type: selectedType,
-                      label: itemLabel.isEmpty
-                          ? labelForMediaType(selectedType)
-                          : itemLabel,
-                      value: itemValue,
-                    ),
+                    MediaItem(type: selectedType, label: label, value: value),
                   );
                 }
 
@@ -1142,10 +1317,10 @@ class _TagDetailScreenState extends State<TagDetailScreen> {
     final labelController = TextEditingController();
     final valueController = TextEditingController();
     String selectedType = 'link';
-    String? pickedImagePath;
-    String? pickedVideoPath;
-    String? pickedDocPath;
-    String? pickedDocName;
+    List<String> pickedImagePaths = [];
+    List<String> pickedVideoPaths = [];
+    List<String> pickedDocPaths = [];
+    List<String> pickedDocNames = [];
 
     showDialog(
       context: context,
@@ -1171,10 +1346,10 @@ class _TagDetailScreenState extends State<TagDetailScreen> {
                     if (value != null) {
                       setDialogState(() {
                         selectedType = value;
-                        pickedImagePath = null;
-                        pickedVideoPath = null;
-                        pickedDocPath = null;
-                        pickedDocName = null;
+                        pickedImagePaths.clear();
+                        pickedVideoPaths.clear();
+                        pickedDocPaths.clear();
+                        pickedDocNames.clear();
                       });
                     }
                   },
@@ -1194,11 +1369,13 @@ class _TagDetailScreenState extends State<TagDetailScreen> {
                       Expanded(
                         child: OutlinedButton.icon(
                           onPressed: () async {
-                            final path = await pickAndSaveLocalImage(
+                            final paths = await pickAndSaveLocalImages(
                               ImageSource.gallery,
                             );
-                            if (path != null) {
-                              setDialogState(() => pickedImagePath = path);
+                            if (paths.isNotEmpty) {
+                              setDialogState(
+                                () => pickedImagePaths.addAll(paths),
+                              );
                             }
                           },
                           icon: const Icon(Icons.photo_library_outlined),
@@ -1209,11 +1386,13 @@ class _TagDetailScreenState extends State<TagDetailScreen> {
                       Expanded(
                         child: OutlinedButton.icon(
                           onPressed: () async {
-                            final path = await pickAndSaveLocalImage(
+                            final paths = await pickAndSaveLocalImages(
                               ImageSource.camera,
                             );
-                            if (path != null) {
-                              setDialogState(() => pickedImagePath = path);
+                            if (paths.isNotEmpty) {
+                              setDialogState(
+                                () => pickedImagePaths.addAll(paths),
+                              );
                             }
                           },
                           icon: const Icon(Icons.camera_alt_outlined),
@@ -1222,16 +1401,62 @@ class _TagDetailScreenState extends State<TagDetailScreen> {
                       ),
                     ],
                   ),
-                  if (pickedImagePath != null) ...[
+                  if (pickedImagePaths.isNotEmpty) ...[
                     const SizedBox(height: 12),
-                    ClipRRect(
-                      borderRadius: BorderRadius.circular(8),
-                      child: Image.file(
-                        File(pickedImagePath!),
-                        height: 140,
-                        width: 260,
-                        fit: BoxFit.cover,
+                    SizedBox(
+                      height: 100,
+                      width: 260,
+                      child: ListView.separated(
+                        scrollDirection: Axis.horizontal,
+                        itemCount: pickedImagePaths.length,
+                        separatorBuilder: (_, _) => const SizedBox(width: 8),
+                        itemBuilder: (context, index) {
+                          final imgPath = pickedImagePaths[index];
+                          return Stack(
+                            children: [
+                              ClipRRect(
+                                borderRadius: BorderRadius.circular(8),
+                                child: Image.file(
+                                  File(imgPath),
+                                  height: 100,
+                                  width: 100,
+                                  fit: BoxFit.cover,
+                                ),
+                              ),
+                              Positioned(
+                                top: 4,
+                                right: 4,
+                                child: GestureDetector(
+                                  onTap: () async {
+                                    final removed = pickedImagePaths[index];
+                                    setDialogState(
+                                      () => pickedImagePaths.removeAt(index),
+                                    );
+                                    await deleteLocalFileIfExists(removed);
+                                  },
+                                  child: Container(
+                                    padding: const EdgeInsets.all(2),
+                                    decoration: const BoxDecoration(
+                                      color: Colors.black54,
+                                      shape: BoxShape.circle,
+                                    ),
+                                    child: const Icon(
+                                      Icons.close,
+                                      size: 16,
+                                      color: Colors.white,
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ],
+                          );
+                        },
                       ),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      '${pickedImagePaths.length} image(s) selected',
+                      style: Theme.of(context).textTheme.bodySmall,
                     ),
                   ],
                 ] else if (selectedType == 'video') ...[
@@ -1240,11 +1465,13 @@ class _TagDetailScreenState extends State<TagDetailScreen> {
                       Expanded(
                         child: OutlinedButton.icon(
                           onPressed: () async {
-                            final path = await pickAndSaveLocalVideo(
+                            final paths = await pickAndSaveLocalVideos(
                               ImageSource.gallery,
                             );
-                            if (path != null) {
-                              setDialogState(() => pickedVideoPath = path);
+                            if (paths.isNotEmpty) {
+                              setDialogState(
+                                () => pickedVideoPaths.addAll(paths),
+                              );
                             }
                           },
                           icon: const Icon(Icons.video_library_outlined),
@@ -1255,11 +1482,13 @@ class _TagDetailScreenState extends State<TagDetailScreen> {
                       Expanded(
                         child: OutlinedButton.icon(
                           onPressed: () async {
-                            final path = await pickAndSaveLocalVideo(
+                            final paths = await pickAndSaveLocalVideos(
                               ImageSource.camera,
                             );
-                            if (path != null) {
-                              setDialogState(() => pickedVideoPath = path);
+                            if (paths.isNotEmpty) {
+                              setDialogState(
+                                () => pickedVideoPaths.addAll(paths),
+                              );
                             }
                           },
                           icon: const Icon(Icons.videocam_outlined),
@@ -1268,44 +1497,102 @@ class _TagDetailScreenState extends State<TagDetailScreen> {
                       ),
                     ],
                   ),
-                  if (pickedVideoPath != null) ...[
+                  if (pickedVideoPaths.isNotEmpty) ...[
                     const SizedBox(height: 12),
-                    Row(
-                      children: [
-                        const Icon(Icons.check_circle_outline, size: 18),
-                        const SizedBox(width: 8),
-                        Expanded(
-                          child: Text(
-                            'Video selected (${pickedVideoPath!.split(Platform.pathSeparator).last})',
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                        ),
-                      ],
+                    Text(
+                      '${pickedVideoPaths.length} video(s) selected',
+                      style: Theme.of(context).textTheme.bodySmall,
                     ),
+                    const SizedBox(height: 6),
+                    ...pickedVideoPaths.asMap().entries.map((entry) {
+                      final index = entry.key;
+                      final videoPath = entry.value;
+                      return Row(
+                        children: [
+                          const Icon(Icons.check_circle_outline, size: 18),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: Text(
+                              videoPath.split(Platform.pathSeparator).last,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ),
+                          IconButton(
+                            icon: const Icon(Icons.close, size: 18),
+                            padding: EdgeInsets.zero,
+                            constraints: const BoxConstraints(),
+                            onPressed: () async {
+                              final removed = pickedVideoPaths[index];
+                              setDialogState(
+                                () => pickedVideoPaths.removeAt(index),
+                              );
+                              await deleteLocalFileIfExists(removed);
+                            },
+                          ),
+                        ],
+                      );
+                    }),
                   ],
                 ] else if (selectedType == 'document') ...[
                   OutlinedButton.icon(
                     onPressed: () async {
-                      final doc = await pickAndSaveLocalDocument();
-                      if (doc != null) {
+                      final docs = await pickAndSaveLocalDocuments();
+                      if (docs.isNotEmpty) {
                         setDialogState(() {
-                          pickedDocPath = doc.path;
-                          pickedDocName = doc.name;
-                          if (labelController.text.trim().isEmpty) {
-                            labelController.text = doc.name;
+                          for (final doc in docs) {
+                            pickedDocPaths.add(doc.path);
+                            pickedDocNames.add(doc.name);
+                          }
+                          if (labelController.text.trim().isEmpty &&
+                              pickedDocNames.length == 1) {
+                            labelController.text = pickedDocNames.first;
                           }
                         });
                       }
                     },
                     icon: const Icon(Icons.upload_file_outlined),
-                    label: Text(pickedDocName ?? 'Pick Document'),
-                  ),
-                  if (pickedDocName != null) ...[
-                    const SizedBox(height: 8),
-                    Text(
-                      'Selected: $pickedDocName',
-                      overflow: TextOverflow.ellipsis,
+                    label: Text(
+                      pickedDocNames.isEmpty
+                          ? 'Pick Document(s)'
+                          : 'Add More Document(s)',
                     ),
+                  ),
+                  if (pickedDocNames.isNotEmpty) ...[
+                    const SizedBox(height: 12),
+                    Text(
+                      '${pickedDocNames.length} document(s) selected',
+                      style: Theme.of(context).textTheme.bodySmall,
+                    ),
+                    const SizedBox(height: 6),
+                    ...pickedDocNames.asMap().entries.map((entry) {
+                      final index = entry.key;
+                      final docName = entry.value;
+                      return Row(
+                        children: [
+                          const Icon(Icons.check_circle_outline, size: 18),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: Text(
+                              docName,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ),
+                          IconButton(
+                            icon: const Icon(Icons.close, size: 18),
+                            padding: EdgeInsets.zero,
+                            constraints: const BoxConstraints(),
+                            onPressed: () async {
+                              final removedPath = pickedDocPaths[index];
+                              setDialogState(() {
+                                pickedDocPaths.removeAt(index);
+                                pickedDocNames.removeAt(index);
+                              });
+                              await deleteLocalFileIfExists(removedPath);
+                            },
+                          ),
+                        ],
+                      );
+                    }),
                   ],
                 ] else
                   TextField(
@@ -1324,14 +1611,12 @@ class _TagDetailScreenState extends State<TagDetailScreen> {
           actions: [
             TextButton(
               onPressed: () async {
-                if (pickedImagePath != null) {
-                  await deleteLocalFileIfExists(pickedImagePath!);
-                }
-                if (pickedVideoPath != null) {
-                  await deleteLocalFileIfExists(pickedVideoPath!);
-                }
-                if (pickedDocPath != null) {
-                  await deleteLocalFileIfExists(pickedDocPath!);
+                for (final path in [
+                  ...pickedImagePaths,
+                  ...pickedVideoPaths,
+                  ...pickedDocPaths,
+                ]) {
+                  await deleteLocalFileIfExists(path);
                 }
                 if (dialogContext.mounted) Navigator.pop(dialogContext);
               },
@@ -1340,25 +1625,38 @@ class _TagDetailScreenState extends State<TagDetailScreen> {
             FilledButton(
               onPressed: () {
                 final label = labelController.text.trim();
-                final value = selectedType == 'image'
-                    ? (pickedImagePath ?? '')
-                    : selectedType == 'video'
-                    ? (pickedVideoPath ?? '')
-                    : selectedType == 'document'
-                    ? (pickedDocPath ?? '')
-                    : valueController.text.trim();
-                if (value.isEmpty) return;
+                final List<String> itemValues;
+                if (selectedType == 'image') {
+                  itemValues = pickedImagePaths;
+                } else if (selectedType == 'video') {
+                  itemValues = pickedVideoPaths;
+                } else if (selectedType == 'document') {
+                  itemValues = pickedDocPaths;
+                } else {
+                  final textValue = valueController.text.trim();
+                  itemValues = textValue.isEmpty ? [] : [textValue];
+                }
+                if (itemValues.isEmpty) return;
 
                 setState(() {
-                  widget.tag.items.add(
-                    MediaItem(
-                      type: selectedType,
-                      label: label.isEmpty
-                          ? labelForMediaType(selectedType)
-                          : label,
-                      value: value,
-                    ),
-                  );
+                  for (var i = 0; i < itemValues.length; i++) {
+                    final value = itemValues[i];
+                    if (value.isEmpty) continue;
+
+                    final itemLabel = label.isNotEmpty
+                        ? (itemValues.length > 1 ? '$label ${i + 1}' : label)
+                        : (selectedType == 'document'
+                              ? pickedDocNames[i]
+                              : labelForMediaType(selectedType));
+
+                    widget.tag.items.add(
+                      MediaItem(
+                        type: selectedType,
+                        label: itemLabel,
+                        value: value,
+                      ),
+                    );
+                  }
                 });
                 widget.onSave();
                 Navigator.pop(dialogContext);
@@ -1442,11 +1740,14 @@ class _TagDetailScreenState extends State<TagDetailScreen> {
                       Expanded(
                         child: OutlinedButton.icon(
                           onPressed: () async {
-                            final path = await pickAndSaveLocalImage(
+                            final paths = await pickAndSaveLocalImages(
                               ImageSource.gallery,
+                              allowMultiple: false,
                             );
-                            if (path != null) {
-                              setDialogState(() => replacementPath = path);
+                            if (paths.isNotEmpty) {
+                              setDialogState(
+                                () => replacementPath = paths.first,
+                              );
                             }
                           },
                           icon: const Icon(Icons.photo_library_outlined),
@@ -1457,11 +1758,14 @@ class _TagDetailScreenState extends State<TagDetailScreen> {
                       Expanded(
                         child: OutlinedButton.icon(
                           onPressed: () async {
-                            final path = await pickAndSaveLocalImage(
+                            final paths = await pickAndSaveLocalImages(
                               ImageSource.camera,
+                              allowMultiple: false,
                             );
-                            if (path != null) {
-                              setDialogState(() => replacementPath = path);
+                            if (paths.isNotEmpty) {
+                              setDialogState(
+                                () => replacementPath = paths.first,
+                              );
                             }
                           },
                           icon: const Icon(Icons.camera_alt_outlined),
@@ -1486,11 +1790,14 @@ class _TagDetailScreenState extends State<TagDetailScreen> {
                       Expanded(
                         child: OutlinedButton.icon(
                           onPressed: () async {
-                            final path = await pickAndSaveLocalVideo(
+                            final paths = await pickAndSaveLocalVideos(
                               ImageSource.gallery,
+                              allowMultiple: false,
                             );
-                            if (path != null) {
-                              setDialogState(() => replacementPath = path);
+                            if (paths.isNotEmpty) {
+                              setDialogState(
+                                () => replacementPath = paths.first,
+                              );
                             }
                           },
                           icon: const Icon(Icons.video_library_outlined),
@@ -1501,11 +1808,14 @@ class _TagDetailScreenState extends State<TagDetailScreen> {
                       Expanded(
                         child: OutlinedButton.icon(
                           onPressed: () async {
-                            final path = await pickAndSaveLocalVideo(
+                            final paths = await pickAndSaveLocalVideos(
                               ImageSource.camera,
+                              allowMultiple: false,
                             );
-                            if (path != null) {
-                              setDialogState(() => replacementPath = path);
+                            if (paths.isNotEmpty) {
+                              setDialogState(
+                                () => replacementPath = paths.first,
+                              );
                             }
                           },
                           icon: const Icon(Icons.videocam_outlined),
@@ -1524,11 +1834,13 @@ class _TagDetailScreenState extends State<TagDetailScreen> {
                 ] else if (isLocalDoc) ...[
                   OutlinedButton.icon(
                     onPressed: () async {
-                      final doc = await pickAndSaveLocalDocument();
-                      if (doc != null) {
+                      final docs = await pickAndSaveLocalDocuments(
+                        allowMultiple: false,
+                      );
+                      if (docs.isNotEmpty) {
                         setDialogState(() {
-                          replacementPath = doc.path;
-                          replacementName = doc.name;
+                          replacementPath = docs.first.path;
+                          replacementName = docs.first.name;
                         });
                       }
                     },
