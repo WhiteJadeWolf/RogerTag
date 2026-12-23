@@ -1,8 +1,16 @@
 import 'package:camera/camera.dart';
 import 'package:flutter/material.dart';
 import 'package:google_mlkit_text_recognition/google_mlkit_text_recognition.dart';
-import 'dart:async';
 import 'package:flutter/services.dart';
+import 'package:image/image.dart' as img;
+
+import 'dart:async';
+import 'dart:io';
+
+import '../services/ocr_preprocessor.dart';
+import '../services/char_classifier.dart';
+
+enum OcrEngine { mlKit, liteRt }
 
 class ScannerScreen extends StatefulWidget {
   const ScannerScreen({super.key});
@@ -17,9 +25,13 @@ class _ScannerScreenState extends State<ScannerScreen> {
   final TextRecognizer _textRecognizer = TextRecognizer(
     script: TextRecognitionScript.latin,
   );
+  OcrEngine _engine = OcrEngine.mlKit;
+  final CharClassifier _charClassifier = CharClassifier();
+
+  Uint8List? _debugCropBytes;
 
   // Your exact spec: # or @ followed by 4 unambiguous chars
-  static final RegExp _tagRegex = RegExp(r'[#@][A-HJ-NP-RT-WXY2-46-9]{4}');
+  static final RegExp _tagRegex = RegExp(r'[#@+*§][A-Z0-9]{4}');
 
   bool _isInitializing = true;
   bool _isScanning = false;
@@ -82,57 +94,79 @@ class _ScannerScreenState extends State<ScannerScreen> {
     }
 
     _isScanning = true;
+    String? rawPhotoPath;
+    String? processedPath;
 
     try {
       final photo = await _controller!.takePicture();
-      final inputImage = InputImage.fromFilePath(photo.path);
-      final recognized = await _textRecognizer.processImage(inputImage);
+      rawPhotoPath = photo.path;
 
-      // Decode photo dimensions so we know where the center of the image is
-      final bytes = await photo.readAsBytes();
-      final decoded = await decodeImageFromList(bytes);
-      final imgW = decoded.width.toDouble();
-      final imgH = decoded.height.toDouble();
-
-      // Define a centered crop zone matching the reticle area
-      // (adjust width/height ratios if needed)
-      final scanZone = Rect.fromCenter(
-        center: Offset(imgW / 2, imgH / 2),
-        width: imgW * 0.65,
-        height: imgH * 0.22,
+      // Crop to the reticle + grayscale + contrast boost
+      processedPath = await preprocessForOcr(
+        rawPhotoPath,
+        cropWidthRatio: 0.75,
+        cropHeightRatio: 0.25,
       );
 
-      // Keep only text lines whose center falls inside scanZone
-      final insideText = StringBuffer();
-      for (final block in recognized.blocks) {
-        for (final line in block.lines) {
-          if (scanZone.contains(line.boundingBox.center)) {
-            insideText.writeln(line.text);
+      if (processedPath != null) {
+        final cropBytes = await File(processedPath).readAsBytes();
+        if (mounted) {
+          setState(() => _debugCropBytes = cropBytes);
+        }
+      }
+
+      String? detectedCode;
+      String rawPreview = '';
+
+      if (_engine == OcrEngine.mlKit) {
+        final inputImage = InputImage.fromFilePath(
+          processedPath ?? rawPhotoPath,
+        );
+        final recognized = await _textRecognizer.processImage(inputImage);
+
+        rawPreview = recognized.text;
+        final cleaned = rawPreview
+            .toUpperCase()
+            .replaceAll(RegExp(r'\s+'), '')
+            .replaceAll('§', '#')
+            .replaceAll('@', '#')
+            .replaceAll('+', '#')
+            .replaceAll('*', '#');
+        detectedCode = _tagRegex.firstMatch(cleaned)?.group(0);
+      } else {
+        if (!_charClassifier.isReady) {
+          await _charClassifier.load();
+        }
+        final targetPath = processedPath ?? rawPhotoPath;
+        final bytes = await File(targetPath).readAsBytes();
+        final decoded = img.decodeImage(bytes);
+        if (decoded != null) {
+          final boxes = segmentCharacters(decoded, expectedMax: 5);
+          // If 5 boxes are found, assume the first is '#' and classify the last 4
+          final charBoxes = boxes.length >= 5 ? boxes.sublist(1, 5) : boxes;
+          if (charBoxes.length == 4) {
+            final chars = charBoxes
+                .map((b) => _charClassifier.predict(b).char)
+                .join();
+            detectedCode = '#$chars';
+          } else {
+            rawPreview = 'Found ${boxes.length} boxes (need 4 or 5)';
           }
         }
       }
 
-      final rawText = insideText.toString();
-
-      // Strip whitespace/newlines so "# A4 K9" still becomes "#A4K9"
-      final cleaned = rawText
-          .toUpperCase()
-          .replaceAll(RegExp(r'\s+'), '')
-          .replaceAll('§', '#');
-      final match = _tagRegex.firstMatch(cleaned);
-
       if (!mounted || _hasMatched) return;
 
-      if (match != null) {
+      if (detectedCode != null) {
         _hasMatched = true;
         _autoScanTimer?.cancel();
         await HapticFeedback.mediumImpact();
         if (!mounted) return;
-        Navigator.pop(context, match.group(0));
+        Navigator.pop(context, detectedCode);
       } else {
-        final preview = rawText.trim().isEmpty
+        final preview = rawPreview.trim().isEmpty
             ? '(no text detected)'
-            : rawText.trim().replaceAll('\n', ' ');
+            : rawPreview.trim().replaceAll('\n', ' ');
         setState(() {
           _status =
               'Saw Invalid Code : "$preview" — try again or tap "Type code"';
@@ -141,6 +175,16 @@ class _ScannerScreenState extends State<ScannerScreen> {
     } catch (_) {
       // silently skip transient frame errors while auto-scanning
     } finally {
+      if (processedPath != null) {
+        try {
+          await File(processedPath).delete();
+        } catch (_) {}
+      }
+      if (rawPhotoPath != null) {
+        try {
+          await File(rawPhotoPath).delete();
+        } catch (_) {}
+      }
       if (mounted) {
         _isScanning = false;
       }
@@ -202,6 +246,7 @@ class _ScannerScreenState extends State<ScannerScreen> {
     _autoScanTimer?.cancel();
     _controller?.dispose();
     _textRecognizer.close();
+    _charClassifier.dispose();
     super.dispose();
   }
 
@@ -209,7 +254,30 @@ class _ScannerScreenState extends State<ScannerScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: Colors.black,
-      appBar: AppBar(title: const Text('Scan Tag')),
+      appBar: AppBar(
+        title: const Text('Scan Tag'),
+        actions: [
+          Padding(
+            padding: const EdgeInsets.only(right: 8),
+            child: SegmentedButton<OcrEngine>(
+              segments: const [
+                ButtonSegment(value: OcrEngine.mlKit, label: Text('ML Kit')),
+                ButtonSegment(value: OcrEngine.liteRt, label: Text('LiteRT')),
+              ],
+              selected: {_engine},
+              showSelectedIcon: false,
+              onSelectionChanged: (s) {
+                setState(() {
+                  _engine = s.first;
+                  _status =
+                      'Engine: ${_engine == OcrEngine.mlKit ? "ML Kit" : "LiteRT"}';
+                });
+              },
+              style: const ButtonStyle(visualDensity: VisualDensity.compact),
+            ),
+          ),
+        ],
+      ),
       body: Stack(
         fit: StackFit.expand,
         children: [
@@ -239,6 +307,19 @@ class _ScannerScreenState extends State<ScannerScreen> {
               ),
             ),
           ),
+
+          if (_debugCropBytes != null)
+            Positioned(
+              top: 12,
+              left: 12,
+              child: Container(
+                width: 180,
+                decoration: BoxDecoration(
+                  border: Border.all(color: Colors.redAccent, width: 2),
+                ),
+                child: Image.memory(_debugCropBytes!, fit: BoxFit.contain),
+              ),
+            ),
 
           // Bottom Controls: Status + Scan + Manual Fallback
           Positioned(
