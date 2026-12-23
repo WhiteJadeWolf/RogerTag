@@ -15,6 +15,7 @@ class TagDetailScreen extends StatefulWidget {
   final VoidCallback onDeleteTag;
   final void Function(MediaItem item) onMoveItemToBin;
   final void Function(String newTitle) onRenameTag;
+  final VoidCallback onToggleFavorite;
 
   const TagDetailScreen({
     super.key,
@@ -23,6 +24,7 @@ class TagDetailScreen extends StatefulWidget {
     required this.onDeleteTag,
     required this.onMoveItemToBin,
     required this.onRenameTag,
+    required this.onToggleFavorite,
   });
 
   @override
@@ -728,6 +730,19 @@ class _TagDetailScreenState extends State<TagDetailScreen> {
         ),
         actions: [
           IconButton(
+            icon: Icon(
+              widget.tag.isFavorite ? Icons.star : Icons.star_border,
+              color: widget.tag.isFavorite ? Colors.amber : null,
+            ),
+            tooltip: widget.tag.isFavorite
+                ? 'Remove from Favorites'
+                : 'Add to Favorites',
+            onPressed: () {
+              widget.onToggleFavorite();
+              setState(() {});
+            },
+          ),
+          IconButton(
             icon: const Icon(Icons.edit_outlined),
             tooltip: 'Rename Tag',
             onPressed: _showRenameTagDialog,
@@ -754,9 +769,17 @@ class _TagDetailScreenState extends State<TagDetailScreen> {
                 style: TextStyle(color: Colors.grey[500]),
               ),
             )
-          : ListView.builder(
+          : ReorderableListView.builder(
               padding: const EdgeInsets.fromLTRB(16, 16, 16, 88),
+              buildDefaultDragHandles: false,
               itemCount: widget.tag.items.length,
+              onReorderItem: (oldIndex, newIndex) {
+                setState(() {
+                  final item = widget.tag.items.removeAt(oldIndex);
+                  widget.tag.items.insert(newIndex, item);
+                });
+                widget.onSave();
+              },
               itemBuilder: (context, index) {
                 final item = widget.tag.items[index];
                 final isNote = item.type == 'note';
@@ -771,6 +794,7 @@ class _TagDetailScreenState extends State<TagDetailScreen> {
                     !item.value.startsWith('https://');
 
                 return Card(
+                  key: ObjectKey(item),
                   child: ListTile(
                     leading: isImage && File(item.value).existsSync()
                         ? ClipRRect(
@@ -812,6 +836,13 @@ class _TagDetailScreenState extends State<TagDetailScreen> {
                           icon: const Icon(Icons.close),
                           tooltip: 'Remove item',
                           onPressed: () => _deleteMediaItem(index),
+                        ),
+                        ReorderableDragStartListener(
+                          index: index,
+                          child: const Padding(
+                            padding: EdgeInsets.only(left: 4),
+                            child: Icon(Icons.drag_handle),
+                          ),
                         ),
                       ],
                     ),
