@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'dart:ui';
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:open_filex/open_filex.dart';
@@ -53,7 +54,7 @@ class _TagDetailScreenState extends State<TagDetailScreen> {
               automaticallyImplyLeading: false,
               actions: [
                 IconButton(
-                  icon: const Icon(Icons.close),
+                  icon: const Icon(Icons.close_rounded),
                   onPressed: () => Navigator.pop(dialogContext),
                 ),
               ],
@@ -197,7 +198,7 @@ class _TagDetailScreenState extends State<TagDetailScreen> {
                                       shape: BoxShape.circle,
                                     ),
                                     child: const Icon(
-                                      Icons.close,
+                                      Icons.close_rounded,
                                       size: 16,
                                       color: Colors.white,
                                     ),
@@ -265,7 +266,10 @@ class _TagDetailScreenState extends State<TagDetailScreen> {
                       final videoPath = entry.value;
                       return Row(
                         children: [
-                          const Icon(Icons.check_circle_outline, size: 18),
+                          const Icon(
+                            Icons.check_circle_outline_rounded,
+                            size: 18,
+                          ),
                           const SizedBox(width: 8),
                           Expanded(
                             child: Text(
@@ -274,7 +278,7 @@ class _TagDetailScreenState extends State<TagDetailScreen> {
                             ),
                           ),
                           IconButton(
-                            icon: const Icon(Icons.close, size: 18),
+                            icon: const Icon(Icons.close_rounded, size: 18),
                             padding: EdgeInsets.zero,
                             constraints: const BoxConstraints(),
                             onPressed: () async {
@@ -334,7 +338,7 @@ class _TagDetailScreenState extends State<TagDetailScreen> {
                             ),
                           ),
                           IconButton(
-                            icon: const Icon(Icons.close, size: 18),
+                            icon: const Icon(Icons.close_rounded, size: 18),
                             padding: EdgeInsets.zero,
                             constraints: const BoxConstraints(),
                             onPressed: () async {
@@ -731,8 +735,10 @@ class _TagDetailScreenState extends State<TagDetailScreen> {
         actions: [
           IconButton(
             icon: Icon(
-              widget.tag.isFavorite ? Icons.star : Icons.star_border,
-              color: widget.tag.isFavorite ? Colors.amber : null,
+              widget.tag.isFavorite
+                  ? Icons.star_rounded
+                  : Icons.star_border_rounded,
+              color: widget.tag.isFavorite ? colorScheme.primary : null,
             ),
             tooltip: widget.tag.isFavorite
                 ? 'Remove from Favorites'
@@ -743,7 +749,7 @@ class _TagDetailScreenState extends State<TagDetailScreen> {
             },
           ),
           IconButton(
-            icon: const Icon(Icons.edit_outlined),
+            icon: const Icon(Icons.edit_rounded),
             tooltip: 'Rename Tag',
             onPressed: _showRenameTagDialog,
           ),
@@ -759,7 +765,7 @@ class _TagDetailScreenState extends State<TagDetailScreen> {
       ),
       floatingActionButton: FloatingActionButton.extended(
         onPressed: _showAddMediaDialog,
-        icon: const Icon(Icons.add),
+        icon: const Icon(Icons.add_rounded),
         label: const Text('Add Media'),
       ),
       body: widget.tag.items.isEmpty
@@ -773,6 +779,77 @@ class _TagDetailScreenState extends State<TagDetailScreen> {
               padding: const EdgeInsets.fromLTRB(16, 16, 16, 88),
               buildDefaultDragHandles: false,
               itemCount: widget.tag.items.length,
+              proxyDecorator: (child, index, animation) {
+                return AnimatedBuilder(
+                  animation: animation,
+                  builder: (context, child) {
+                    final t = Curves.easeInOut.transform(animation.value);
+                    final scale = lerpDouble(1.0, 1.02, t)!;
+                    final borderColor = Color.lerp(
+                      Colors.transparent,
+                      colorScheme.primary,
+                      t,
+                    )!;
+                    final glowColor = colorScheme.primary.withValues(
+                      alpha: 0.22 * t,
+                    );
+
+                    return Transform.scale(
+                      scale: scale,
+                      child: Stack(
+                        children: [
+                          Positioned.fill(
+                            bottom: 10,
+                            child: DecoratedBox(
+                              decoration: BoxDecoration(
+                                borderRadius: BorderRadius.circular(14),
+                                border: Border.all(
+                                  color: borderColor,
+                                  width: 1.5,
+                                ),
+                                boxShadow: [
+                                  BoxShadow(
+                                    color: Colors.black.withValues(
+                                      alpha: 0.45 * t,
+                                    ),
+                                    blurRadius: 16 * t,
+                                    offset: Offset(0, 6 * t),
+                                  ),
+                                  BoxShadow(
+                                    color: glowColor,
+                                    blurRadius: 12 * t,
+                                    spreadRadius: 1 * t,
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+                          Material(
+                            color: Colors.transparent,
+                            elevation: 0,
+                            child: child,
+                          ),
+                          Positioned.fill(
+                            bottom: 10,
+                            child: IgnorePointer(
+                              child: DecoratedBox(
+                                decoration: BoxDecoration(
+                                  borderRadius: BorderRadius.circular(14),
+                                  border: Border.all(
+                                    color: borderColor,
+                                    width: 1.5,
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    );
+                  },
+                  child: child,
+                );
+              },
               onReorderItem: (oldIndex, newIndex) {
                 setState(() {
                   final item = widget.tag.items.removeAt(oldIndex);
@@ -793,74 +870,85 @@ class _TagDetailScreenState extends State<TagDetailScreen> {
                     !item.value.startsWith('http://') &&
                     !item.value.startsWith('https://');
 
-                return Card(
+                return ReorderableDelayedDragStartListener(
                   key: ObjectKey(item),
-                  child: ListTile(
-                    leading: isImage && File(item.value).existsSync()
-                        ? ClipRRect(
-                            borderRadius: BorderRadius.circular(6),
-                            child: Image.file(
-                              File(item.value),
-                              width: 44,
-                              height: 44,
-                              fit: BoxFit.cover,
-                            ),
-                          )
-                        : Icon(iconForMediaType(item.type)),
-                    title: Text(item.label),
-                    subtitle: Text(
-                      isImage
-                          ? 'Image (tap to view)'
-                          : isVideo
-                          ? 'Video (tap to play)'
-                          : isLocalDoc
-                          ? 'Document (tap to open)'
-                          : item.value,
-                      style: TextStyle(
-                        color: colorScheme.onSurfaceVariant.withValues(
-                          alpha: 0.6,
-                        ),
+                  index: index,
+                  child: Card(
+                    margin: const EdgeInsets.only(bottom: 10),
+                    clipBehavior: Clip.antiAlias,
+                    child: ListTile(
+                      splashColor: Colors.transparent,
+                      hoverColor: Colors.transparent,
+                      focusColor: Colors.transparent,
+                      contentPadding: const EdgeInsets.only(
+                        left: 14,
+                        right: 12,
+                        top: 4,
+                        bottom: 4,
                       ),
-                    ),
-                    trailing: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        if (!isNote && !isImage && !isVideo)
-                          const Icon(Icons.open_in_new, size: 18),
-                        IconButton(
-                          icon: const Icon(Icons.edit_outlined, size: 20),
-                          tooltip: 'Edit item',
-                          onPressed: () => _showEditMediaDialog(index),
-                        ),
-                        IconButton(
-                          icon: const Icon(Icons.close),
-                          tooltip: 'Remove item',
-                          onPressed: () => _deleteMediaItem(index),
-                        ),
-                        ReorderableDragStartListener(
-                          index: index,
-                          child: const Padding(
-                            padding: EdgeInsets.only(left: 4),
-                            child: Icon(Icons.drag_handle),
+                      leading: isImage && File(item.value).existsSync()
+                          ? ClipRRect(
+                              borderRadius: BorderRadius.circular(6),
+                              child: Image.file(
+                                File(item.value),
+                                width: 50,
+                                height: 50,
+                                fit: BoxFit.cover,
+                              ),
+                            )
+                          : Icon(iconForMediaType(item.type)),
+                      title: Text(item.label),
+                      subtitle: Text(
+                        isImage
+                            ? 'Image (tap to view)'
+                            : isVideo
+                            ? 'Video (tap to play)'
+                            : isLocalDoc
+                            ? 'Document (tap to open)'
+                            : item.value,
+                        style: TextStyle(
+                          color: colorScheme.onSurfaceVariant.withValues(
+                            alpha: 0.6,
                           ),
                         ),
-                      ],
+                      ),
+                      trailing: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          IconButton(
+                            icon: const Icon(Icons.edit_rounded, size: 20),
+                            tooltip: 'Edit item',
+                            visualDensity: VisualDensity.compact,
+                            padding: const EdgeInsets.all(6),
+                            constraints: const BoxConstraints(),
+                            onPressed: () => _showEditMediaDialog(index),
+                          ),
+                          IconButton(
+                            icon: const Icon(Icons.close_rounded, size: 20),
+                            tooltip: 'Remove item',
+                            visualDensity: VisualDensity.compact,
+                            padding: const EdgeInsets.all(6),
+                            constraints: const BoxConstraints(),
+                            onPressed: () => _deleteMediaItem(index),
+                          ),
+                        ],
+                      ),
+                      onTap: isNote
+                          ? null
+                          : isImage
+                          ? () => _showImagePreview(item.label, item.value)
+                          : isVideo
+                          ? () => showDialog(
+                              context: context,
+                              builder: (_) => LocalVideoPlayerDialog(
+                                label: item.label,
+                                videoPath: item.value,
+                              ),
+                            )
+                          : isLocalDoc
+                          ? () => OpenFilex.open(item.value)
+                          : () => openExternalUrl(context, item.value),
                     ),
-                    onTap: isNote
-                        ? null
-                        : isImage
-                        ? () => _showImagePreview(item.label, item.value)
-                        : isVideo
-                        ? () => showDialog(
-                            context: context,
-                            builder: (_) => LocalVideoPlayerDialog(
-                              label: item.label,
-                              videoPath: item.value,
-                            ),
-                          )
-                        : isLocalDoc
-                        ? () => OpenFilex.open(item.value)
-                        : () => openExternalUrl(context, item.value),
                   ),
                 );
               },

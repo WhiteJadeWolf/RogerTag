@@ -2,20 +2,32 @@ import 'package:flutter/material.dart';
 
 import 'screens/lookup_screen.dart';
 
-void main() {
-  runApp(const RogerTagApp());
+import 'services/theme_controller.dart';
+
+Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  final themeController = ThemeController();
+  await themeController.load();
+  runApp(RogerTagApp(themeController: themeController));
 }
 
 class RogerTagApp extends StatelessWidget {
-  const RogerTagApp({super.key});
+  final ThemeController themeController;
+
+  const RogerTagApp({super.key, required this.themeController});
 
   @override
   Widget build(BuildContext context) {
-    return MaterialApp(
-      title: 'RogerTag',
-      debugShowCheckedModeBanner: false,
-      theme: ThemeData.dark(useMaterial3: true),
-      home: const LookupScreen(),
+    return ListenableBuilder(
+      listenable: themeController,
+      builder: (context, _) {
+        return MaterialApp(
+          title: 'RogerTag',
+          debugShowCheckedModeBanner: false,
+          theme: themeController.themeData,
+          home: LookupScreen(themeController: themeController),
+        );
+      },
     );
   }
 }

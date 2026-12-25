@@ -207,6 +207,8 @@ class _ScannerScreenState extends State<ScannerScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final colorScheme = Theme.of(context).colorScheme;
+
     return Scaffold(
       backgroundColor: Colors.black,
       appBar: AppBar(title: const Text('Scan Tag')),
@@ -232,7 +234,7 @@ class _ScannerScreenState extends State<ScannerScreen> {
               height: 90,
               decoration: BoxDecoration(
                 border: Border.all(
-                  color: _hasMatched ? Colors.greenAccent : Colors.amberAccent,
+                  color: _hasMatched ? Colors.greenAccent : colorScheme.primary,
                   width: 3,
                 ),
                 borderRadius: BorderRadius.circular(12),
