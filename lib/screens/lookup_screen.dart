@@ -8,15 +8,20 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'bin_screen.dart';
 import 'scanner_screen.dart';
 import 'tag_detail_screen.dart';
+import 'settings_screen.dart';
 
 import '../models/binned_entry.dart';
 import '../models/media_item.dart';
 import '../models/roger_tag.dart';
 import '../services/media_file_service.dart';
+import '../services/theme_controller.dart';
+import '../widgets/floating_action_pill.dart';
 import '../widgets/confirm_delete_dialog.dart';
 
 class LookupScreen extends StatefulWidget {
-  const LookupScreen({super.key});
+  final ThemeController themeController;
+
+  const LookupScreen({super.key, required this.themeController});
 
   @override
   State<LookupScreen> createState() => _LookupScreenState();
@@ -816,8 +821,8 @@ class _LookupScreenState extends State<LookupScreen> {
           children: [
             IconButton(
               icon: Icon(
-                tag.isFavorite ? Icons.star : Icons.star_border,
-                color: tag.isFavorite ? Colors.amber : null,
+                tag.isFavorite ? Icons.star_rounded : Icons.star_border_rounded,
+                color: tag.isFavorite ? colorScheme.primary : null,
               ),
               tooltip: tag.isFavorite
                   ? 'Remove from Favorites'
@@ -838,6 +843,7 @@ class _LookupScreenState extends State<LookupScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final colorScheme = Theme.of(context).colorScheme;
     final savedTagsList = _tags.values.toList().reversed.toList()
       ..sort((a, b) => (b.isFavorite ? 1 : 0) - (a.isFavorite ? 1 : 0));
 
@@ -847,13 +853,23 @@ class _LookupScreenState extends State<LookupScreen> {
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('RogerTag'),
+        title: Text(
+          'RogerTag',
+          style: TextStyle(
+            fontFamily: 'PlusJakartaSans',
+            fontWeight: FontWeight.w800,
+            letterSpacing: -0.3,
+          ),
+        ),
         actions: [
           IconButton(
             icon: Badge(
               isLabelVisible: _bin.isNotEmpty,
               label: Text('${_bin.length}'),
-              child: const Icon(Icons.auto_delete_outlined),
+              child: Icon(
+                Icons.auto_delete_outlined,
+                color: colorScheme.onSurfaceVariant,
+              ),
             ),
             tooltip: 'Open Bin',
             onPressed: () => Navigator.push(
@@ -870,103 +886,115 @@ class _LookupScreenState extends State<LookupScreen> {
           ),
         ],
       ),
-      floatingActionButton: FloatingActionButton.extended(
-        onPressed: _showAddTagDialog,
-        icon: const Icon(Icons.add),
-        label: const Text('New Tag'),
-      ),
-      body: Padding(
-        padding: const EdgeInsets.all(20.0),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Row(
+      body: Stack(
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(20, 8, 20, 0),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Expanded(
-                  child: TextField(
-                    controller: _controller,
-                    onChanged: _lookupCode,
-                    textCapitalization: TextCapitalization.characters,
-                    decoration: const InputDecoration(
-                      labelText: 'Enter Tag Code',
-                      prefixText: '# ',
-                      prefixStyle: TextStyle(
-                        fontWeight: FontWeight.bold,
-                        fontSize: 20,
-                      ),
-                      hintText: 'A4K9',
-                      counterText: '',
-                      border: OutlineInputBorder(),
+                TextField(
+                  controller: _controller,
+                  onChanged: _lookupCode,
+                  textCapitalization: TextCapitalization.characters,
+                  decoration: const InputDecoration(
+                    labelText: 'Enter Tag Code',
+                    prefixText: '#  ',
+                    prefixStyle: TextStyle(
+                      fontWeight: FontWeight.bold,
+                      fontSize: 20,
                     ),
+                    hintText: 'A4K9',
+                    counterText: '',
+                    border: OutlineInputBorder(),
                   ),
                 ),
-                const SizedBox(width: 12),
-                SizedBox(
-                  height: 56,
-                  child: FilledButton.icon(
-                    onPressed: _openScanner,
-                    icon: const Icon(Icons.camera_alt),
-                    label: const Text('Scan'),
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 12),
-            Text(
-              _statusMessage,
-              style: TextStyle(color: Colors.grey[400], fontSize: 14),
-            ),
-            if (_result != null) ...[
-              const SizedBox(height: 12),
-              _buildTagCard(_result!, highlighted: true),
-            ],
-            const SizedBox(height: 20),
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
+                const SizedBox(height: 12),
                 Text(
-                  _favoritesOnly
-                      ? 'Favorites (${displayedTags.length})'
-                      : 'Saved Tags (${savedTagsList.length})',
-                  style: Theme.of(context).textTheme.titleMedium,
-                ),
-                FilterChip(
-                  label: const Text('Favorites'),
-                  showCheckmark: false,
-                  avatar: Icon(
-                    _favoritesOnly ? Icons.star : Icons.star_border,
-                    size: 16,
-                    color: _favoritesOnly ? Colors.amber : null,
+                  _statusMessage,
+                  style: TextStyle(
+                    color: colorScheme.onSurfaceVariant,
+                    fontSize: 14,
                   ),
-                  selected: _favoritesOnly,
-                  onSelected: (selected) {
-                    setState(() => _favoritesOnly = selected);
-                  },
                 ),
-              ],
-            ),
-            const SizedBox(height: 8),
-            Expanded(
-              child: displayedTags.isEmpty
-                  ? Center(
-                      child: Text(
-                        _favoritesOnly
-                            ? 'No favorite tags yet. Tap the star icon on a tag to pin it.'
-                            : 'No saved tags yet. Tap "New Tag" to create one.',
-                        style: TextStyle(color: Colors.grey[500]),
-                        textAlign: TextAlign.center,
+                if (_result != null) ...[
+                  const SizedBox(height: 12),
+                  _buildTagCard(_result!, highlighted: true),
+                ],
+                const SizedBox(height: 20),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Text(
+                      _favoritesOnly
+                          ? 'Favorites (${displayedTags.length})'
+                          : 'Saved Tags (${savedTagsList.length})',
+                      style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                        color: colorScheme.primary,
+                        fontWeight: FontWeight.w700,
                       ),
-                    )
-                  : ListView.builder(
-                      padding: const EdgeInsets.only(bottom: 80),
-                      itemCount: displayedTags.length,
-                      itemBuilder: (context, index) {
-                        return _buildTagCard(displayedTags[index]);
+                    ),
+                    FilterChip(
+                      label: const Text('Favorites'),
+                      showCheckmark: false,
+                      avatar: Icon(
+                        _favoritesOnly
+                            ? Icons.star_rounded
+                            : Icons.star_border_rounded,
+                        size: 17,
+                        color: _favoritesOnly
+                            ? colorScheme.primary
+                            : colorScheme.onSurfaceVariant,
+                      ),
+                      selected: _favoritesOnly,
+                      onSelected: (selected) {
+                        setState(() => _favoritesOnly = selected);
                       },
                     ),
+                  ],
+                ),
+                const SizedBox(height: 8),
+                Expanded(
+                  child: displayedTags.isEmpty
+                      ? Center(
+                          child: Text(
+                            _favoritesOnly
+                                ? 'No favorite tags yet. Tap the star icon on a tag to pin it.'
+                                : 'No saved tags yet. Tap "New Tag" to create one.',
+                            style: TextStyle(
+                              color: colorScheme.onSurfaceVariant,
+                            ),
+                            textAlign: TextAlign.center,
+                          ),
+                        )
+                      : ListView.builder(
+                          padding: const EdgeInsets.only(bottom: 110),
+                          itemCount: displayedTags.length,
+                          itemBuilder: (context, index) {
+                            return _buildTagCard(displayedTags[index]);
+                          },
+                        ),
+                ),
+              ],
             ),
-          ],
-        ),
+          ),
+          Positioned(
+            left: 0,
+            right: 0,
+            bottom: 0,
+            child: FloatingActionPill(
+              onSettings: () => Navigator.push(
+                context,
+                MaterialPageRoute(
+                  builder: (_) =>
+                      SettingsScreen(themeController: widget.themeController),
+                ),
+              ),
+              onScan: _openScanner,
+              onNewTag: _showAddTagDialog,
+            ),
+          ),
+        ],
       ),
     );
   }

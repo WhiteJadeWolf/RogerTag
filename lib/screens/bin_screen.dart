@@ -32,21 +32,27 @@ class _BinScreenState extends State<BinScreen> {
         title: const Text('Bin'),
         actions: [
           if (entries.isNotEmpty)
-            TextButton.icon(
-              onPressed: () async {
-                final confirmed = await confirmDeleteDialog(
-                  context,
-                  title: 'Empty Bin?',
-                  message:
-                      'Permanently delete all ${entries.length} item(s) and their local files? This cannot be undone.',
-                );
-                if (confirmed) {
-                  await widget.onEmptyBin();
-                  if (mounted) setState(() {});
-                }
-              },
-              icon: const Icon(Icons.delete_sweep_outlined),
-              label: const Text('Empty'),
+            Padding(
+              padding: const EdgeInsets.only(right: 8),
+              child: TextButton.icon(
+                onPressed: () async {
+                  final confirmed = await confirmDeleteDialog(
+                    context,
+                    title: 'Empty Bin?',
+                    message:
+                        'Permanently delete all ${entries.length} item(s) and their local files? This cannot be undone.',
+                  );
+                  if (confirmed) {
+                    await widget.onEmptyBin();
+                    if (mounted) setState(() {});
+                  }
+                },
+                style: TextButton.styleFrom(
+                  foregroundColor: Theme.of(context).colorScheme.error,
+                ),
+                icon: const Icon(Icons.delete_sweep_rounded),
+                label: const Text('Empty Bin'),
+              ),
             ),
         ],
       ),
@@ -81,7 +87,7 @@ class _BinScreenState extends State<BinScreen> {
                     mainAxisSize: MainAxisSize.min,
                     children: [
                       IconButton(
-                        icon: const Icon(Icons.restore),
+                        icon: const Icon(Icons.restore_rounded),
                         tooltip: 'Restore',
                         onPressed: () {
                           final message = widget.onRestore(entry);
@@ -92,7 +98,7 @@ class _BinScreenState extends State<BinScreen> {
                         },
                       ),
                       IconButton(
-                        icon: const Icon(Icons.delete_forever_outlined),
+                        icon: const Icon(Icons.delete_forever_rounded),
                         tooltip: 'Delete forever',
                         onPressed: () async {
                           final confirmed = await confirmDeleteDialog(
