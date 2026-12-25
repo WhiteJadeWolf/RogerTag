@@ -1,13 +1,13 @@
 # RogerTag
 
-RogerTag is a local-first study-aid application that links handwritten short codes on physical paper notes to digital media -- including links, videos, documents, text notes, and local photos.
+RogerTag is a local-first study-aid application that links handwritten short codes on physical paper notes to digital media -- including local photos & videos, links, documents and text notes.
 
 ## Features
 
 - **OCR Tag Scanning:** Uses the device camera and Google ML Kit text recognition to scan handwritten 4-character alphanumeric tags directly from paper.
 - **Unambiguous Code Generation:** Generates codes using a 26-character safe alphabet (`ABCDEFGHJKMNPQRTWXY2346789`, excluding lookalikes such as `0`/`O` and `1`/`I`), yielding `26^4 = 456,976` unique combinations prefixed with `#`.
-- **Single-Character Fuzzy Matching:** Automatically corrects a 1-character OCR misread when there is a single unambiguous match among saved tags. `(to be improved)`
-- **Multi-Media Tag Containers & Reordering:** Each tag code stores a title and a list of attached media items that can be reordered via drag-and-drop handles:
+- **Single-Character Fuzzy Matching:** Automatically corrects a 1-character OCR misread when there is a single unambiguous match among saved tags.
+- **Multi-Media Tag Containers & Reordering:** Each tag code stores a title and a list of attached media items that can be reordered by holding and dragging:
   - `image` — local photos picked from the gallery or captured via camera, with thumbnail display and pinch-to-zoom preview (`InteractiveViewer`)
   - `video` — local videos/recordings picked from gallery or captured via camera, with inline playback via `LocalVideoPlayerDialog`
   - `document` — local documents (`pdf`, `docx`, `txt`, `zip`, `pptx`, etc.) picked via `file_picker` and opened in the system's native viewer via `open_filex` (URL-based documents remain supported via `url_launcher`)
@@ -15,6 +15,7 @@ RogerTag is a local-first study-aid application that links handwritten short cod
   - `note` — inline text notes
 - **Favorite Tags & Filtering:** Star important tags from either the home screen or tag detail header to pin them to the top of the list, and toggle the **Favorites** filter chip to view only starred tags.
 - **Offline Persistence & Bin:** Stores tag metadata (including `isFavorite` and attachment array order) as JSON in `shared_preferences` under `rogertag_saved_tags` (with automatic migration from legacy single-URL entries) and deleted entries under `rogertag_bin` with 30-day retention, restoration, and automatic file cleanup. Attached files are copied into the app's documents directory under `rogertag_images/`, `rogertag_videos/`, and `rogertag_docs/` so they persist across restarts.
+- **App Themes:** 14 and growing library of app themes to choose from varying from AMOLED Dark to Light themes.
 
 ## Project Structure
 
@@ -27,17 +28,26 @@ rogertag/
 │   │   ├── media_item.dart                       # MediaItem model & icon/label/local helpers
 │   │   └── roger_tag.dart                        # RogerTag model & JSON serialization
 │   ├── screens/
+│   │   ├── appearance_settings_screen.dart       # Appearance settings including Themes
 │   │   ├── bin_screen.dart                       # 30-day Bin for restoring or permanently deleting tags/items
 │   │   ├── lookup_screen.dart                    # Home screen, fuzzy matcher, persistence, & tag creation
 │   │   ├── scanner_screen.dart                   # Camera preview and ML Kit OCR scanning flow
+│   │   ├── settings_screen.dart                  # Settings page
 │   │   └── tag_detail_screen.dart                # Tag detail view, media list, & add/edit media dialogs
 │   ├── services/
+│   │   ├── theme_controller.dart                 # Theme change controller and notifier
 │   │   └── media_file_service.dart               # Multi/single file picking, local storage, cleanup, & URL launcher
+│   └── theme/
+│   │   └── app_themes.dart                       # Themes
 │   └── widgets/
 │       ├── confirm_delete_dialog.dart            # Reusable delete confirmation dialog
+│       ├── floating_action_pill.dart             # Floating pill widget at the bottom
 │       └── local_video_player_dialog.dart        # In-app dialog for playing local video attachments
 ├── test/                                         # Widget and unit tests
 │   └── widget_test.dart
+├── assets/
+│       ├── fonts/                                # Default app font assets
+│       └── logo/                                 # Logo assets
 ├── android/                                      # Android runner & permissions
 ├── ios/                                          # iOS runner & permissions
 ├── web/                                          # Web platform runner
@@ -88,5 +98,5 @@ flutter run
 - Add local video file support ✅
 - Add local document file support (`file_picker` + `open_filex`) ✅
 - Add confirmation dialog and 30-day Bin for deleting/restoring tags and attachments ✅
-- Image cropping and contrast preprocessing to improve OCR accuracy on ruled paper 🟡
+- Image cropping and contrast preprocessing to improve OCR accuracy on ruled paper ✅
 - Export/backup of saved tags 🟡
