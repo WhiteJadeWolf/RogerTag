@@ -15,6 +15,7 @@ import '../models/media_item.dart';
 import '../models/roger_tag.dart';
 import '../services/media_file_service.dart';
 import '../services/theme_controller.dart';
+import '../services/backup_service.dart';
 import '../widgets/floating_action_pill.dart';
 import '../widgets/confirm_delete_dialog.dart';
 
@@ -384,6 +385,58 @@ class _LookupScreenState extends State<LookupScreen> {
     _saveTags();
     _saveBin();
     return message;
+  }
+
+  Future<String?> _exportFullBackup() {
+    return BackupService.exportFullBackup(
+      tagsJson: _tags.values
+          .map((tag) => {'code': tag.code, ...tag.toJson()})
+          .toList(),
+      binnedJson: _bin.map((entry) => entry.toJson()).toList(),
+      activeThemeId: widget.themeController.current.id,
+    );
+  }
+
+  Future<String?> _importFullBackup() async {
+    final decoded = await BackupService.pickAndRestoreFullBackup();
+    if (decoded == null) return null;
+
+    int restoredTags = 0;
+    int restoredBin = 0;
+
+    setState(() {
+      final tagsList = decoded['tags'];
+      if (tagsList is List) {
+        for (final raw in tagsList.whereType()) {
+          final tagMap = Map<String, dynamic>.from(raw);
+          final code = tagMap['code'] as String?;
+          if (code == null || code.isEmpty) continue;
+          _tags[code] = RogerTag.fromJson(code, tagMap);
+          restoredTags++;
+        }
+      }
+
+      final binList = decoded['bin'];
+      if (binList is List) {
+        final existingIds = _bin.map((e) => e.id).toSet();
+        for (final raw in binList.whereType()) {
+          final entry = BinnedEntry.fromJson(Map<String, dynamic>.from(raw));
+          if (!existingIds.contains(entry.id)) {
+            _bin.add(entry);
+            existingIds.add(entry.id);
+            restoredBin++;
+          }
+        }
+      }
+
+      _result = null;
+    });
+
+    await _saveTags();
+    await _saveBin();
+
+    final fileCount = decoded['fileCount'] as int? ?? 0;
+    return 'Restored $restoredTags tag(s), $restoredBin bin item(s), and $fileCount file(s).';
   }
 
   void _showAddTagDialog() {
@@ -986,8 +1039,11 @@ class _LookupScreenState extends State<LookupScreen> {
               onSettings: () => Navigator.push(
                 context,
                 MaterialPageRoute(
-                  builder: (_) =>
-                      SettingsScreen(themeController: widget.themeController),
+                  builder: (_) => SettingsScreen(
+                    themeController: widget.themeController,
+                    onExportBackup: _exportFullBackup,
+                    onImportBackup: _importFullBackup,
+                  ),
                 ),
               ),
               onScan: _openScanner,
