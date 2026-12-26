@@ -393,7 +393,6 @@ class _LookupScreenState extends State<LookupScreen> {
           .map((tag) => {'code': tag.code, ...tag.toJson()})
           .toList(),
       binnedJson: _bin.map((entry) => entry.toJson()).toList(),
-      activeThemeId: widget.themeController.current.id,
     );
   }
 

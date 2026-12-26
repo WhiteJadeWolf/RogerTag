@@ -15,7 +15,6 @@ class BackupService {
   static Future<String?> exportFullBackup({
     required List<Map<String, dynamic>> tagsJson,
     List<Map<String, dynamic>>? binnedJson,
-    String? activeThemeId,
   }) async {
     final now = DateTime.now();
     final stamp =
@@ -85,7 +84,6 @@ class BackupService {
       'app': 'RogerTag',
       'version': 2,
       'exportedAt': now.toIso8601String(),
-      'themeId': ?activeThemeId,
       'tags': clonedTags,
       'bin': ?clonedBin,
       'fileCount': copiedPaths.length,
