@@ -28,7 +28,7 @@ rogertag/
 │   │   ├── media_item.dart                       # MediaItem model & icon/label/local helpers
 │   │   └── roger_tag.dart                        # RogerTag model & JSON serialization
 │   ├── screens/
-│   │   ├── appearance_settings_screen.dart       # Appearance settings including Themes
+│   │   ├── theme_settings_screen.dart            # Theme choice screen
 │   │   ├── bin_screen.dart                       # 30-day Bin for restoring or permanently deleting tags/items
 │   │   ├── lookup_screen.dart                    # Home screen, fuzzy matcher, persistence, & tag creation
 │   │   ├── scanner_screen.dart                   # Camera preview and ML Kit OCR scanning flow

@@ -2,8 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import 'screens/lookup_screen.dart';
-
-import 'services/theme_controller.dart';
+import 'core/app_settings.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -11,26 +10,70 @@ Future<void> main() async {
     DeviceOrientation.portraitUp,
     DeviceOrientation.portraitDown,
   ]);
-  final themeController = ThemeController();
-  await themeController.load();
-  runApp(RogerTagApp(themeController: themeController));
+  await AppSettings.load();
+  runApp(const RogerTagApp());
+}
+
+class _NoTransitionsBuilder extends PageTransitionsBuilder {
+  const _NoTransitionsBuilder();
+
+  @override
+  Widget buildTransitions<T>(
+    PageRoute<T> route,
+    BuildContext context,
+    Animation<double> animation,
+    Animation<double> secondaryAnimation,
+    Widget child,
+  ) {
+    return child;
+  }
 }
 
 class RogerTagApp extends StatelessWidget {
-  final ThemeController themeController;
-
-  const RogerTagApp({super.key, required this.themeController});
+  const RogerTagApp({super.key});
 
   @override
   Widget build(BuildContext context) {
-    return ListenableBuilder(
-      listenable: themeController,
-      builder: (context, _) {
-        return MaterialApp(
-          title: 'RogerTag',
-          debugShowCheckedModeBanner: false,
-          theme: themeController.themeData,
-          home: LookupScreen(themeController: themeController),
+    return ValueListenableBuilder<AppThemePalette>(
+      valueListenable: AppSettings.theme,
+      builder: (context, palette, _) {
+        return ValueListenableBuilder<bool>(
+          valueListenable: AppSettings.reduceAnimations,
+          builder: (context, disableAnimations, _) {
+            final baseTheme = palette.toThemeData();
+            final effectiveTheme = disableAnimations
+                ? baseTheme.copyWith(
+                    splashFactory: NoSplash.splashFactory,
+                    highlightColor: Colors.transparent,
+                    pageTransitionsTheme: const PageTransitionsTheme(
+                      builders: {
+                        TargetPlatform.android: _NoTransitionsBuilder(),
+                        TargetPlatform.iOS: _NoTransitionsBuilder(),
+                        TargetPlatform.linux: _NoTransitionsBuilder(),
+                        TargetPlatform.macOS: _NoTransitionsBuilder(),
+                        TargetPlatform.windows: _NoTransitionsBuilder(),
+                      },
+                    ),
+                  )
+                : baseTheme;
+
+            return MaterialApp(
+              title: 'RogerTag',
+              debugShowCheckedModeBanner: false,
+              theme: effectiveTheme,
+              home: const LookupScreen(),
+              builder: (context, child) {
+                final mediaQuery = MediaQuery.of(context);
+                return MediaQuery(
+                  data: mediaQuery.copyWith(
+                    disableAnimations:
+                        disableAnimations || mediaQuery.disableAnimations,
+                  ),
+                  child: child ?? const SizedBox.shrink(),
+                );
+              },
+            );
+          },
         );
       },
     );

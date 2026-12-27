@@ -271,7 +271,9 @@ class _LocalVideoPlayerDialogState extends State<LocalVideoPlayerDialog> {
                     '${_playbackSpeed}x',
                     style: TextStyle(
                       fontWeight: FontWeight.w600,
-                      color: colorScheme.onSurfaceVariant,
+                      color: _isFullscreen
+                          ? Colors.white
+                          : colorScheme.onSurfaceVariant,
                     ),
                   ),
                 ),

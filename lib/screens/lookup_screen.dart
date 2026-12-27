@@ -14,7 +14,6 @@ import '../models/binned_entry.dart';
 import '../models/media_item.dart';
 import '../models/roger_tag.dart';
 import '../services/media_file_service.dart';
-import '../services/theme_controller.dart';
 import '../services/backup_service.dart';
 import '../widgets/floating_action_pill.dart';
 import '../widgets/confirm_delete_dialog.dart';
@@ -22,9 +21,7 @@ import '../widgets/confirm_delete_dialog.dart';
 enum SearchMode { code, label }
 
 class LookupScreen extends StatefulWidget {
-  final ThemeController themeController;
-
-  const LookupScreen({super.key, required this.themeController});
+  const LookupScreen({super.key});
 
   @override
   State<LookupScreen> createState() => _LookupScreenState();
@@ -922,6 +919,7 @@ class _LookupScreenState extends State<LookupScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final noAnim = MediaQuery.disableAnimationsOf(context);
     final isSearchingByName =
         _searchMode == SearchMode.label && _controller.text.trim().isNotEmpty;
     final colorScheme = Theme.of(context).colorScheme;
@@ -996,7 +994,9 @@ class _LookupScreenState extends State<LookupScreen> {
                       height: 44,
                       child: Center(
                         child: AnimatedSwitcher(
-                          duration: const Duration(milliseconds: 220),
+                          duration: noAnim
+                              ? Duration.zero
+                              : const Duration(milliseconds: 220),
                           switchInCurve: Curves.easeOutBack,
                           switchOutCurve: Curves.easeIn,
                           transitionBuilder: (child, animation) {
@@ -1069,7 +1069,9 @@ class _LookupScreenState extends State<LookupScreen> {
                             },
                             icon: AnimatedRotation(
                               turns: _switchTurns,
-                              duration: const Duration(milliseconds: 260),
+                              duration: noAnim
+                                  ? Duration.zero
+                                  : const Duration(milliseconds: 260),
                               curve: Curves.easeOutBack,
                               child: Icon(
                                 Icons.swap_horiz_rounded,
@@ -1192,7 +1194,6 @@ class _LookupScreenState extends State<LookupScreen> {
                 context,
                 MaterialPageRoute(
                   builder: (_) => SettingsScreen(
-                    themeController: widget.themeController,
                     onExportBackup: _exportFullBackup,
                     onImportBackup: _importFullBackup,
                   ),

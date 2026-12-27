@@ -1,26 +1,23 @@
 import 'package:flutter/material.dart';
-import '../services/theme_controller.dart';
-import '../theme/app_themes.dart';
+import '../core/app_settings.dart';
 
-class AppearanceSettingsScreen extends StatelessWidget {
-  final ThemeController themeController;
-
-  const AppearanceSettingsScreen({super.key, required this.themeController});
+class ThemeSettingsScreen extends StatelessWidget {
+  const ThemeSettingsScreen({super.key});
 
   @override
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Appearance')),
-      body: ListenableBuilder(
-        listenable: themeController,
-        builder: (context, _) {
+      appBar: AppBar(title: const Text('Themes')),
+      body: ValueListenableBuilder(
+        valueListenable: AppSettings.theme,
+        builder: (context, currentPalette, _) {
           return ListView(
             padding: const EdgeInsets.all(20),
             children: [
               ...AppThemes.all.map((palette) {
-                final isSelected = themeController.current.id == palette.id;
+                final isSelected = currentPalette.id == palette.id;
                 return Card(
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(14),
@@ -36,7 +33,7 @@ class AppearanceSettingsScreen extends StatelessWidget {
                       horizontal: 16,
                       vertical: 8,
                     ),
-                    onTap: () => themeController.setTheme(palette),
+                    onTap: () => AppSettings.setTheme(palette),
                     title: Text(
                       palette.name,
                       style: TextStyle(
