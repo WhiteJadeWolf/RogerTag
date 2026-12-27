@@ -703,10 +703,6 @@ class _LookupScreenState extends State<LookupScreen> {
                             pickedDocPaths.add(doc.path);
                             pickedDocNames.add(doc.name);
                           }
-                          if (itemLabelController.text.trim().isEmpty &&
-                              pickedDocNames.length == 1) {
-                            itemLabelController.text = pickedDocNames.first;
-                          }
                         });
                       }
                     },
