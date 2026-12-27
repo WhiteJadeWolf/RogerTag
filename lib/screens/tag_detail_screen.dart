@@ -52,7 +52,7 @@ class _TagDetailScreenState extends State<TagDetailScreen> {
     );
   }
 
-  void _showAddMediaDialog() {
+  void _showAddItemDialog() {
     final labelController = TextEditingController();
     final valueController = TextEditingController();
     String selectedType = 'link';
@@ -491,7 +491,7 @@ class _TagDetailScreenState extends State<TagDetailScreen> {
     );
   }
 
-  void _showEditMediaDialog(int index) {
+  void _showEditItemDialog(int index) {
     final item = widget.tag.items[index];
     final isLocalImage = item.type == 'image';
     final isLocalVideo =
@@ -705,7 +705,7 @@ class _TagDetailScreenState extends State<TagDetailScreen> {
     );
   }
 
-  Future<void> _deleteMediaItem(int index) async {
+  Future<void> _deleteItem(int index) async {
     final item = widget.tag.items[index];
     final confirmed = await confirmDeleteDialog(
       context,
@@ -795,7 +795,7 @@ class _TagDetailScreenState extends State<TagDetailScreen> {
         ],
       ),
       floatingActionButton: FloatingActionButton.extended(
-        onPressed: _showAddMediaDialog,
+        onPressed: _showAddItemDialog,
         icon: Icon(Icons.add_rounded, size: 27),
         label: const Text('Add Item'),
       ),
@@ -954,7 +954,7 @@ class _TagDetailScreenState extends State<TagDetailScreen> {
                             visualDensity: VisualDensity.compact,
                             padding: const EdgeInsets.all(6),
                             constraints: const BoxConstraints(),
-                            onPressed: () => _showEditMediaDialog(index),
+                            onPressed: () => _showEditItemDialog(index),
                           ),
                           IconButton(
                             icon: const Icon(Icons.close_rounded, size: 20),
@@ -962,7 +962,7 @@ class _TagDetailScreenState extends State<TagDetailScreen> {
                             visualDensity: VisualDensity.compact,
                             padding: const EdgeInsets.all(6),
                             constraints: const BoxConstraints(),
-                            onPressed: () => _deleteMediaItem(index),
+                            onPressed: () => _deleteItem(index),
                           ),
                         ],
                       ),
