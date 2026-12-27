@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:url_launcher/url_launcher.dart';
+import 'package:open_filex/open_filex.dart';
 
 Future<void> openExternalUrl(BuildContext context, String rawUrl) async {
   final formatted =
@@ -18,6 +19,15 @@ Future<void> openExternalUrl(BuildContext context, String rawUrl) async {
     ScaffoldMessenger.of(
       context,
     ).showSnackBar(SnackBar(content: Text('Could not open $formatted')));
+  }
+}
+
+Future<void> openWithExternalApp(BuildContext context, String path) async {
+  final result = await OpenFilex.open(path);
+  if (result.type != ResultType.done && context.mounted) {
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text('Could not open file: ${result.message}')),
+    );
   }
 }
 

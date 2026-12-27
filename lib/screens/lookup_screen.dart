@@ -506,7 +506,7 @@ class _LookupScreenState extends State<LookupScreen> {
                       .map(
                         (type) => DropdownMenuItem(
                           value: type,
-                          child: Text(labelForMediaType(type)),
+                          child: Text(labelForItemType(type)),
                         ),
                       )
                       .toList(),
@@ -877,7 +877,7 @@ class _LookupScreenState extends State<LookupScreen> {
                             : itemLabel)
                       : (selectedType == 'document'
                             ? pickedDocNames[i]
-                            : labelForMediaType(selectedType));
+                            : labelForItemType(selectedType));
 
                   initialItems.add(
                     MediaItem(type: selectedType, label: label, value: value),

@@ -70,7 +70,7 @@ class _TagDetailScreenState extends State<TagDetailScreen> {
     );
   }
 
-  void _showAddMediaDialog() {
+  void _showAddItemDialog() {
     final labelController = TextEditingController();
     final valueController = TextEditingController();
     String selectedType = 'link';
@@ -96,7 +96,7 @@ class _TagDetailScreenState extends State<TagDetailScreen> {
                       .map(
                         (type) => DropdownMenuItem(
                           value: type,
-                          child: Text(labelForMediaType(type)),
+                          child: Text(labelForItemType(type)),
                         ),
                       )
                       .toList(),
@@ -456,7 +456,7 @@ class _TagDetailScreenState extends State<TagDetailScreen> {
                         ? (itemValues.length > 1 ? '$label ${i + 1}' : label)
                         : (selectedType == 'document'
                               ? pickedDocNames[i]
-                              : labelForMediaType(selectedType));
+                              : labelForItemType(selectedType));
 
                     widget.tag.items.add(
                       MediaItem(
@@ -509,7 +509,7 @@ class _TagDetailScreenState extends State<TagDetailScreen> {
     );
   }
 
-  void _showEditMediaDialog(int index) {
+  void _showEditItemDialog(int index) {
     final item = widget.tag.items[index];
     final isLocalImage = item.type == 'image';
     final isLocalVideo =
@@ -533,7 +533,7 @@ class _TagDetailScreenState extends State<TagDetailScreen> {
       context: context,
       builder: (dialogContext) => StatefulBuilder(
         builder: (context, setDialogState) => AlertDialog(
-          title: Text('Edit ${labelForMediaType(item.type)}'),
+          title: Text('Edit ${labelForItemType(item.type)}'),
           content: SingleChildScrollView(
             child: Column(
               mainAxisSize: MainAxisSize.min,
@@ -704,7 +704,7 @@ class _TagDetailScreenState extends State<TagDetailScreen> {
                   widget.tag.items[index] = MediaItem(
                     type: item.type,
                     label: newLabel.isEmpty
-                        ? labelForMediaType(item.type)
+                        ? labelForItemType(item.type)
                         : newLabel,
                     value: newValue,
                   );
@@ -723,13 +723,13 @@ class _TagDetailScreenState extends State<TagDetailScreen> {
     );
   }
 
-  Future<void> _deleteMediaItem(int index) async {
+  Future<void> _deleteItem(int index) async {
     final item = widget.tag.items[index];
     final confirmed = await confirmDeleteDialog(
       context,
       title: 'Move attachment to Bin?',
       message:
-          'Move "${item.label}" (${labelForMediaType(item.type)}) to the Bin? You can restore it within 30 days.',
+          'Move "${item.label}" (${labelForItemType(item.type)}) to the Bin? You can restore it within 30 days.',
     );
     if (!confirmed) return;
 
@@ -813,7 +813,7 @@ class _TagDetailScreenState extends State<TagDetailScreen> {
         ],
       ),
       floatingActionButton: FloatingActionButton.extended(
-        onPressed: _showAddMediaDialog,
+        onPressed: _showAddItemDialog,
         icon: Icon(Icons.add_rounded, size: 27),
         label: const Text('Add Item'),
       ),
@@ -945,7 +945,7 @@ class _TagDetailScreenState extends State<TagDetailScreen> {
                                 fit: BoxFit.cover,
                               ),
                             )
-                          : Icon(iconForMediaType(item.type)),
+                          : Icon(iconForItemType(item.type)),
                       title: Text(item.label),
                       subtitle: Text(
                         isImage
@@ -970,7 +970,7 @@ class _TagDetailScreenState extends State<TagDetailScreen> {
                             visualDensity: VisualDensity.compact,
                             padding: const EdgeInsets.all(6),
                             constraints: const BoxConstraints(),
-                            onPressed: () => _showEditMediaDialog(index),
+                            onPressed: () => _showEditItemDialog(index),
                           ),
                           IconButton(
                             icon: const Icon(Icons.close_rounded, size: 20),
@@ -978,7 +978,7 @@ class _TagDetailScreenState extends State<TagDetailScreen> {
                             visualDensity: VisualDensity.compact,
                             padding: const EdgeInsets.all(6),
                             constraints: const BoxConstraints(),
-                            onPressed: () => _deleteMediaItem(index),
+                            onPressed: () => _deleteItem(index),
                           ),
                         ],
                       ),

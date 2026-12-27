@@ -24,7 +24,7 @@ class MediaItem {
   );
 }
 
-IconData iconForMediaType(String type) {
+IconData iconForItemType(String type) {
   switch (type) {
     case 'video':
       return Icons.play_circle_outline;
@@ -39,7 +39,7 @@ IconData iconForMediaType(String type) {
   }
 }
 
-String labelForMediaType(String type) {
+String labelForItemType(String type) {
   switch (type) {
     case 'video':
       return 'Video';
