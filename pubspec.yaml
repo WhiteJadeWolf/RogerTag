@@ -45,6 +45,7 @@ dependencies:
   open_filex: ^5.0.0
   archive: ^4.8.0
   path: ^1.9.1
+  fc_native_video_thumbnail: ^4.0.0
 dev_dependencies:
   flutter_test:
     sdk: flutter

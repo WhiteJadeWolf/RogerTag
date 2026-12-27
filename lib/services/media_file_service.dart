@@ -4,6 +4,9 @@ import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:url_launcher/url_launcher.dart';
+import 'package:open_filex/open_filex.dart';
+import 'package:fc_native_video_thumbnail/fc_native_video_thumbnail.dart';
+import 'package:path/path.dart' as p;
 
 Future<void> openExternalUrl(BuildContext context, String rawUrl) async {
   final formatted =
@@ -19,6 +22,43 @@ Future<void> openExternalUrl(BuildContext context, String rawUrl) async {
       context,
     ).showSnackBar(SnackBar(content: Text('Could not open $formatted')));
   }
+}
+
+Future<void> openWithExternalApp(BuildContext context, String path) async {
+  final result = await OpenFilex.open(path);
+  if (result.type != ResultType.done && context.mounted) {
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text('Could not open file: ${result.message}')),
+    );
+  }
+}
+
+Future<String?> getVideoThumbnailPath(String videoPath) async {
+  final videoFile = File(videoPath);
+  if (!videoFile.existsSync()) return null;
+
+  final dir = await getApplicationSupportDirectory();
+  final thumbDir = Directory(p.join(dir.path, 'video_thumbs'));
+  if (!thumbDir.existsSync()) {
+    thumbDir.createSync(recursive: true);
+  }
+
+  // Deterministic filename so we only generate each thumbnail once
+  final fileName = '${videoPath.hashCode.abs()}.jpg';
+  final thumbPath = p.join(thumbDir.path, fileName);
+  if (File(thumbPath).existsSync()) return thumbPath;
+
+  final plugin = FcNativeVideoThumbnail();
+  final ok = await plugin.saveThumbnailToFile(
+    srcFile: videoPath,
+    destFile: thumbPath,
+    width: 150,
+    height: 150,
+    format: 'jpeg',
+    quality: 75,
+  );
+
+  return ok ? thumbPath : null;
 }
 
 Future<List<String>> pickAndSaveLocalImages(
