@@ -100,6 +100,6 @@ flutter run
 - Add confirmation dialog and 30-day Bin for deleting/restoring tags and attachments ✅
 - Image cropping and contrast preprocessing to improve OCR accuracy on ruled paper ✅
 - Search tags by tag titles ✅
+- Export/backup of saved tags ✅
 - App font selection 🟡
 - Open With option for each attachment 🟡
-- Export/backup of saved tags 🟡
