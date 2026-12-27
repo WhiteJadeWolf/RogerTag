@@ -940,6 +940,7 @@ class _TagDetailScreenState extends State<TagDetailScreen> {
                           : isVideo
                           ? () => showDialog(
                               context: context,
+                              useSafeArea: false,
                               builder: (_) => LocalVideoPlayerDialog(
                                 label: item.label,
                                 videoPath: item.value,
