@@ -33,10 +33,11 @@ rogertag/
 │   │   └── roger_tag.dart                        # RogerTag model & JSON serialization
 │   ├── screens/
 │   │   ├── bin_screen.dart                       # 30-day Bin for restoring or permanently deleting tags/items
+│   │   ├── image_viewer_screen.dart              # In-app image viewer
 │   │   ├── lookup_screen.dart                    # Home screen, fuzzy matcher, persistence, & tag creation
 │   │   ├── scanner_screen.dart                   # Camera preview and ML Kit OCR scanning flow
 │   │   ├── settings_screen.dart                  # Settings page
-│   │   ├── tag_detail_screen.dart                # Tag detail view, media list, & add/edit media dialogs
+│   │   ├── tag_detail_screen.dart                # Tag detail view, media items list, & add/edit item dialogs
 │   │   └── theme_settings_screen.dart            # Theme choice screen
 │   ├── services/
 │   │   ├── backup_service.dart                   # Export/Restore engine for tags, binned items, attachments as .zip file
@@ -66,8 +67,10 @@ rogertag/
 - `url_launcher` — opening external links and web-hosted documents
 - `image_picker` — gallery and camera image/video selection
 - `file_picker` — selecting local document attachments
-- `open_filex` — opening local documents in the system viewer
+- `open_filex` — opening local images, videos and documents in the system viewer
 - `path_provider` — permanent local storage directories for attached media
+- `fc_native_video_thumbnail` — generating and caching local video preview thumbnails
+- `path` — cross-platform file path joining (used for the video_thumbs/ cache directory)
 
 ## Getting Started
 
@@ -103,5 +106,5 @@ flutter run
 - Image cropping and contrast preprocessing to improve OCR accuracy on ruled paper ✅
 - Search tags by tag titles ✅
 - Export/backup of saved tags ✅
+- Open With option for each attachment ✅
 - App font selection 🟡
-- Open With option for each attachment 🟡

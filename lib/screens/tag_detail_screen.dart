@@ -5,10 +5,12 @@ import 'package:image_picker/image_picker.dart';
 import 'package:open_filex/open_filex.dart';
 
 import '../widgets/local_video_player_dialog.dart';
+import '../widgets/confirm_delete_dialog.dart';
 import '../models/media_item.dart';
 import '../models/roger_tag.dart';
 import '../services/media_file_service.dart';
-import '../widgets/confirm_delete_dialog.dart';
+
+import 'image_viewer_screen.dart';
 
 class TagDetailScreen extends StatefulWidget {
   final RogerTag tag;
@@ -42,30 +44,10 @@ class _TagDetailScreenState extends State<TagDetailScreen> {
       return;
     }
 
-    showDialog(
-      context: context,
-      builder: (dialogContext) => Dialog(
-        insetPadding: const EdgeInsets.all(16),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            AppBar(
-              title: Text(label),
-              automaticallyImplyLeading: false,
-              actions: [
-                IconButton(
-                  icon: const Icon(Icons.close_rounded),
-                  onPressed: () => Navigator.pop(dialogContext),
-                ),
-              ],
-            ),
-            Flexible(
-              child: InteractiveViewer(
-                child: Image.file(file, fit: BoxFit.contain),
-              ),
-            ),
-          ],
-        ),
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => ImageViewerScreen(imagePath: imagePath, title: label),
       ),
     );
   }
@@ -945,6 +927,8 @@ class _TagDetailScreenState extends State<TagDetailScreen> {
                                 fit: BoxFit.cover,
                               ),
                             )
+                          : isVideo
+                          ? _VideoThumbnail(videoPath: item.value)
                           : Icon(iconForItemType(item.type)),
                       title: Text(item.label),
                       subtitle: Text(
@@ -1003,6 +987,59 @@ class _TagDetailScreenState extends State<TagDetailScreen> {
                 );
               },
             ),
+    );
+  }
+}
+
+class _VideoThumbnail extends StatefulWidget {
+  final String videoPath;
+  const _VideoThumbnail({required this.videoPath});
+
+  @override
+  State<_VideoThumbnail> createState() => _VideoThumbnailState();
+}
+
+class _VideoThumbnailState extends State<_VideoThumbnail> {
+  late final Future<String?> _thumbFuture = getVideoThumbnailPath(
+    widget.videoPath,
+  );
+
+  @override
+  Widget build(BuildContext context) {
+    return FutureBuilder<String?>(
+      future: _thumbFuture,
+      builder: (context, snapshot) {
+        final path = snapshot.data;
+        if (path == null || !File(path).existsSync()) {
+          return const SizedBox(
+            width: 50,
+            height: 50,
+            child: Icon(Icons.videocam_rounded),
+          );
+        }
+
+        return ClipRRect(
+          borderRadius: BorderRadius.circular(6),
+          child: SizedBox(
+            width: 50,
+            height: 50,
+            child: Stack(
+              fit: StackFit.expand,
+              children: [
+                Image.file(File(path), fit: BoxFit.cover),
+                Container(
+                  color: Colors.black26,
+                  child: const Icon(
+                    Icons.play_arrow_rounded,
+                    color: Colors.white,
+                    size: 24,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        );
+      },
     );
   }
 }

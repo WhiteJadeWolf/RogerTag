@@ -3,6 +3,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:video_player/video_player.dart';
 
+import '../services/media_file_service.dart';
+
 class LocalVideoPlayerDialog extends StatefulWidget {
   final String label;
   final String videoPath;
@@ -351,13 +353,30 @@ class _LocalVideoPlayerDialogState extends State<LocalVideoPlayerDialog> {
                     Positioned(
                       top: 8,
                       right: 8,
-                      child: IconButton(
-                        color: Colors.white,
-                        style: IconButton.styleFrom(
-                          backgroundColor: Colors.black45,
-                        ),
-                        icon: const Icon(Icons.close_rounded),
-                        onPressed: () => Navigator.pop(context),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          IconButton(
+                            color: Colors.white,
+                            style: IconButton.styleFrom(
+                              backgroundColor: Colors.black45,
+                            ),
+                            tooltip: 'Open with',
+                            icon: const Icon(Icons.open_in_new_rounded),
+                            onPressed: () =>
+                                openWithExternalApp(context, widget.videoPath),
+                          ),
+                          const SizedBox(width: 8),
+                          IconButton(
+                            color: Colors.white,
+                            style: IconButton.styleFrom(
+                              backgroundColor: Colors.black45,
+                            ),
+                            tooltip: 'Close',
+                            icon: const Icon(Icons.close_rounded),
+                            onPressed: () => Navigator.pop(context),
+                          ),
+                        ],
                       ),
                     ),
                     Positioned(
@@ -415,6 +434,12 @@ class _LocalVideoPlayerDialogState extends State<LocalVideoPlayerDialog> {
                 title: Text(widget.label),
                 automaticallyImplyLeading: false,
                 actions: [
+                  IconButton(
+                    icon: const Icon(Icons.open_in_new_rounded),
+                    tooltip: 'Open with',
+                    onPressed: () =>
+                        openWithExternalApp(context, widget.videoPath),
+                  ),
                   IconButton(
                     icon: const Icon(Icons.close_rounded),
                     onPressed: () => Navigator.pop(context),
