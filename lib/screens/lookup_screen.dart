@@ -19,6 +19,8 @@ import '../services/backup_service.dart';
 import '../widgets/floating_action_pill.dart';
 import '../widgets/confirm_delete_dialog.dart';
 
+enum SearchMode { code, label }
+
 class LookupScreen extends StatefulWidget {
   final ThemeController themeController;
 
@@ -29,6 +31,8 @@ class LookupScreen extends StatefulWidget {
 }
 
 class _LookupScreenState extends State<LookupScreen> {
+  SearchMode _searchMode = SearchMode.code;
+  double _switchTurns = 0;
   final TextEditingController _controller = TextEditingController();
   final Random _random = Random();
 
@@ -67,7 +71,7 @@ class _LookupScreenState extends State<LookupScreen> {
     ),
   };
 
-  RogerTag? _result;
+  List<RogerTag> _results = [];
   String _statusMessage = 'Scan a code, type one, or pick a saved tag below';
   bool _favoritesOnly = false;
 
@@ -118,23 +122,45 @@ class _LookupScreenState extends State<LookupScreen> {
   }
 
   void _lookupCode(String input) {
-    final cleaned = input.trim().toUpperCase().replaceFirst(RegExp(r'^#+'), '');
+    final raw = input.trim();
     setState(() {
-      if (cleaned.isEmpty) {
-        _result = null;
+      if (raw.isEmpty) {
+        _results = [];
         _statusMessage = 'Scan a code, type one, or pick a saved tag below';
         return;
       }
-      final code = '#$cleaned';
-      final matchedKey = _findBestTagMatch(code);
-      if (matchedKey != null) {
-        _result = _tags[matchedKey];
-        _statusMessage = matchedKey == code
-            ? 'Tag Found!'
-            : 'Auto-corrected "$code" -> $matchedKey';
+
+      if (_searchMode == SearchMode.code) {
+        final cleaned = raw.toUpperCase().replaceFirst(RegExp(r'^#+'), '');
+        if (cleaned.isEmpty) {
+          _results = [];
+          _statusMessage = 'Scan a code, type one, or pick a saved tag below';
+          return;
+        }
+        final code = '#$cleaned';
+        final matchedKey = _findBestTagMatch(code);
+        if (matchedKey != null) {
+          _results = [_tags[matchedKey]!];
+          _statusMessage = matchedKey == code
+              ? 'Tag Found!'
+              : 'Auto-corrected "$code" -> $matchedKey';
+        } else {
+          _results = [];
+          _statusMessage = 'No tag found for "$code"';
+        }
       } else {
-        _result = null;
-        _statusMessage = 'No tag found for "$code"';
+        final query = raw.toLowerCase();
+        final matches = _tags.values
+            .where((t) => t.title.toLowerCase().contains(query))
+            .toList();
+        _results = matches;
+        if (matches.isEmpty) {
+          _statusMessage = 'No tags found matching "$raw"';
+        } else if (matches.length == 1) {
+          _statusMessage = '1 tag found matching "$raw"';
+        } else {
+          _statusMessage = '${matches.length} tags found matching "$raw"';
+        }
       }
     });
   }
@@ -178,6 +204,9 @@ class _LookupScreenState extends State<LookupScreen> {
     );
 
     if (scannedCode != null && scannedCode.isNotEmpty) {
+      setState(() {
+        _searchMode = SearchMode.code;
+      });
       _controller.text = scannedCode.replaceFirst(RegExp(r'^#+'), '');
       _lookupCode(scannedCode);
     }
@@ -206,8 +235,8 @@ class _LookupScreenState extends State<LookupScreen> {
           tag: tag,
         ),
       );
-      if (_result?.code == code) {
-        _result = null;
+      if (_results.any((t) => t.code == code)) {
+        _results.removeWhere((t) => t.code == code);
         _statusMessage = 'Moved $code to Bin';
       }
     });
@@ -256,9 +285,7 @@ class _LookupScreenState extends State<LookupScreen> {
     );
     // Refresh item counts and search match when returning
     setState(() {
-      if (_result?.code == tag.code && !_tags.containsKey(tag.code)) {
-        _result = null;
-      }
+      _results.removeWhere((t) => !_tags.containsKey(t.code));
     });
   }
 
@@ -428,7 +455,7 @@ class _LookupScreenState extends State<LookupScreen> {
         }
       }
 
-      _result = null;
+      _results = [];
     });
 
     await _saveTags();
@@ -895,6 +922,8 @@ class _LookupScreenState extends State<LookupScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final isSearchingByName =
+        _searchMode == SearchMode.label && _controller.text.trim().isNotEmpty;
     final colorScheme = Theme.of(context).colorScheme;
     final savedTagsList = _tags.values.toList().reversed.toList()
       ..sort((a, b) => (b.isFavorite ? 1 : 0) - (a.isFavorite ? 1 : 0));
@@ -948,17 +977,110 @@ class _LookupScreenState extends State<LookupScreen> {
                 TextField(
                   controller: _controller,
                   onChanged: _lookupCode,
-                  textCapitalization: TextCapitalization.characters,
-                  decoration: const InputDecoration(
-                    labelText: 'Enter Tag Code',
-                    prefixText: '#  ',
-                    prefixStyle: TextStyle(
-                      fontWeight: FontWeight.bold,
-                      fontSize: 20,
+                  maxLines: 1,
+                  textAlignVertical: TextAlignVertical.center,
+                  textCapitalization: _searchMode == SearchMode.code
+                      ? TextCapitalization.characters
+                      : TextCapitalization.words,
+                  decoration: InputDecoration(
+                    isDense: true,
+                    contentPadding: const EdgeInsets.symmetric(
+                      horizontal: 14,
+                      vertical: 18,
                     ),
-                    hintText: 'A4K9',
+                    labelText: _searchMode == SearchMode.code
+                        ? 'Enter Tag Code'
+                        : 'Search by Tag Title',
+                    prefixIcon: SizedBox(
+                      width: 44,
+                      height: 44,
+                      child: Center(
+                        child: AnimatedSwitcher(
+                          duration: const Duration(milliseconds: 220),
+                          switchInCurve: Curves.easeOutBack,
+                          switchOutCurve: Curves.easeIn,
+                          transitionBuilder: (child, animation) {
+                            return FadeTransition(
+                              opacity: animation,
+                              child: ScaleTransition(
+                                scale: animation,
+                                child: child,
+                              ),
+                            );
+                          },
+                          child: _searchMode == SearchMode.code
+                              ? Icon(
+                                  Icons.tag_rounded,
+                                  key: const ValueKey('prefix_code'),
+                                  size: 27,
+                                  color: colorScheme.primary,
+                                )
+                              : Icon(
+                                  Icons.search_rounded,
+                                  key: const ValueKey('prefix_label'),
+                                  size: 27,
+                                  color: colorScheme.primary,
+                                ),
+                        ),
+                      ),
+                    ),
+                    prefixIconConstraints: const BoxConstraints.tightFor(
+                      width: 48,
+                      height: 48,
+                    ),
+                    suffixIconConstraints: const BoxConstraints.tightFor(
+                      height: 48,
+                    ),
+                    hintText: _searchMode == SearchMode.code
+                        ? 'A4K9'
+                        : 'e.g. Backpropagation',
                     counterText: '',
-                    border: OutlineInputBorder(),
+                    border: const OutlineInputBorder(),
+                    suffixIcon: Padding(
+                      padding: const EdgeInsets.only(right: 4),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          if (_controller.text.isNotEmpty)
+                            IconButton(
+                              key: const ValueKey('clear_btn'),
+                              tooltip: 'Clear',
+                              icon: const Icon(Icons.close_rounded, size: 20),
+                              onPressed: () {
+                                _controller.clear();
+                                _lookupCode('');
+                              },
+                            ),
+                          IconButton(
+                            key: const ValueKey('switch_mode_btn'),
+                            tooltip: _searchMode == SearchMode.code
+                                ? 'Switch to Name search'
+                                : 'Switch to Code search',
+                            onPressed: () {
+                              setState(() {
+                                _switchTurns += 0.5;
+                                _searchMode = _searchMode == SearchMode.code
+                                    ? SearchMode.label
+                                    : SearchMode.code;
+                              });
+                              if (_controller.text.trim().isNotEmpty) {
+                                _lookupCode(_controller.text);
+                              }
+                            },
+                            icon: AnimatedRotation(
+                              turns: _switchTurns,
+                              duration: const Duration(milliseconds: 260),
+                              curve: Curves.easeOutBack,
+                              child: Icon(
+                                Icons.swap_horiz_rounded,
+                                size: 30,
+                                color: colorScheme.primary,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
                   ),
                 ),
                 const SizedBox(height: 12),
@@ -969,64 +1091,95 @@ class _LookupScreenState extends State<LookupScreen> {
                     fontSize: 14,
                   ),
                 ),
-                if (_result != null) ...[
-                  const SizedBox(height: 12),
-                  _buildTagCard(_result!, highlighted: true),
-                ],
-                const SizedBox(height: 20),
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    Text(
-                      _favoritesOnly
-                          ? 'Favorites (${displayedTags.length})'
-                          : 'Saved Tags (${savedTagsList.length})',
-                      style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                        color: colorScheme.primary,
-                        fontWeight: FontWeight.w700,
+                if (isSearchingByName) ...[
+                  if (_results.isNotEmpty) ...[
+                    const SizedBox(height: 12),
+                    Expanded(
+                      child: ListView.builder(
+                        padding: const EdgeInsets.only(bottom: 110),
+                        itemCount: _results.length,
+                        itemBuilder: (context, index) {
+                          return _buildTagCard(
+                            _results[index],
+                            highlighted: true,
+                          );
+                        },
                       ),
-                    ),
-                    FilterChip(
-                      label: const Text('Favorites'),
-                      showCheckmark: false,
-                      avatar: Icon(
-                        _favoritesOnly
-                            ? Icons.star_rounded
-                            : Icons.star_border_rounded,
-                        size: 17,
-                        color: _favoritesOnly
-                            ? colorScheme.primary
-                            : colorScheme.onSurfaceVariant,
-                      ),
-                      selected: _favoritesOnly,
-                      onSelected: (selected) {
-                        setState(() => _favoritesOnly = selected);
-                      },
                     ),
                   ],
-                ),
-                const SizedBox(height: 8),
-                Expanded(
-                  child: displayedTags.isEmpty
-                      ? Center(
-                          child: Text(
-                            _favoritesOnly
-                                ? 'No favorite tags yet. Tap the star icon on a tag to pin it.'
-                                : 'No saved tags yet. Tap "New Tag" to create one.',
-                            style: TextStyle(
-                              color: colorScheme.onSurfaceVariant,
+                ] else ...[
+                  if (_results.isNotEmpty) ...[
+                    const SizedBox(height: 12),
+                    ConstrainedBox(
+                      constraints: const BoxConstraints(maxHeight: 220),
+                      child: ListView.builder(
+                        shrinkWrap: true,
+                        itemCount: _results.length,
+                        itemBuilder: (context, index) {
+                          return _buildTagCard(
+                            _results[index],
+                            highlighted: true,
+                          );
+                        },
+                      ),
+                    ),
+                  ],
+                  const SizedBox(height: 20),
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Text(
+                        _favoritesOnly
+                            ? 'Favorites (${displayedTags.length})'
+                            : 'Saved Tags (${savedTagsList.length})',
+                        style: Theme.of(context).textTheme.titleMedium
+                            ?.copyWith(
+                              color: colorScheme.primary,
+                              fontWeight: FontWeight.w700,
                             ),
-                            textAlign: TextAlign.center,
-                          ),
-                        )
-                      : ListView.builder(
-                          padding: const EdgeInsets.only(bottom: 110),
-                          itemCount: displayedTags.length,
-                          itemBuilder: (context, index) {
-                            return _buildTagCard(displayedTags[index]);
-                          },
+                      ),
+                      FilterChip(
+                        label: const Text('Favorites'),
+                        showCheckmark: false,
+                        avatar: Icon(
+                          _favoritesOnly
+                              ? Icons.star_rounded
+                              : Icons.star_border_rounded,
+                          size: 17,
+                          color: _favoritesOnly
+                              ? colorScheme.primary
+                              : colorScheme.onSurfaceVariant,
                         ),
-                ),
+                        selected: _favoritesOnly,
+                        onSelected: (selected) {
+                          setState(() => _favoritesOnly = selected);
+                        },
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 8),
+                  Expanded(
+                    child: displayedTags.isEmpty
+                        ? Center(
+                            child: Text(
+                              _favoritesOnly
+                                  ? 'No favorite tags yet. Tap the star icon on a tag to pin it.'
+                                  : 'No saved tags yet. Tap "New Tag" to create one.',
+                              style: TextStyle(
+                                color: colorScheme.onSurfaceVariant,
+                              ),
+                              textAlign: TextAlign.center,
+                            ),
+                          )
+                        : ListView.builder(
+                            padding: const EdgeInsets.only(bottom: 110),
+                            itemCount: displayedTags.length,
+                            itemBuilder: (context, index) {
+                              return _buildTagCard(displayedTags[index]);
+                            },
+                          ),
+                  ),
+                ],
               ],
             ),
           ),
