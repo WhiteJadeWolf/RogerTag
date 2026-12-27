@@ -74,6 +74,7 @@ class _TagDetailScreenState extends State<TagDetailScreen> {
     final labelController = TextEditingController();
     final valueController = TextEditingController();
     String selectedType = 'link';
+    String? contentError;
     List<String> pickedImagePaths = [];
     List<String> pickedVideoPaths = [];
     List<String> pickedDocPaths = [];
@@ -107,6 +108,7 @@ class _TagDetailScreenState extends State<TagDetailScreen> {
                         pickedVideoPaths.clear();
                         pickedDocPaths.clear();
                         pickedDocNames.clear();
+                        contentError = null;
                       });
                     }
                   },
@@ -130,9 +132,10 @@ class _TagDetailScreenState extends State<TagDetailScreen> {
                               ImageSource.gallery,
                             );
                             if (paths.isNotEmpty) {
-                              setDialogState(
-                                () => pickedImagePaths.addAll(paths),
-                              );
+                              setDialogState(() {
+                                pickedImagePaths.addAll(paths);
+                                contentError = null;
+                              });
                             }
                           },
                           icon: const Icon(Icons.photo_library_outlined),
@@ -147,9 +150,10 @@ class _TagDetailScreenState extends State<TagDetailScreen> {
                               ImageSource.camera,
                             );
                             if (paths.isNotEmpty) {
-                              setDialogState(
-                                () => pickedImagePaths.addAll(paths),
-                              );
+                              setDialogState(() {
+                                pickedImagePaths.addAll(paths);
+                                contentError = null;
+                              });
                             }
                           },
                           icon: const Icon(Icons.camera_alt_outlined),
@@ -226,9 +230,10 @@ class _TagDetailScreenState extends State<TagDetailScreen> {
                               ImageSource.gallery,
                             );
                             if (paths.isNotEmpty) {
-                              setDialogState(
-                                () => pickedVideoPaths.addAll(paths),
-                              );
+                              setDialogState(() {
+                                pickedVideoPaths.addAll(paths);
+                                contentError = null;
+                              });
                             }
                           },
                           icon: const Icon(Icons.video_library_outlined),
@@ -243,9 +248,10 @@ class _TagDetailScreenState extends State<TagDetailScreen> {
                               ImageSource.camera,
                             );
                             if (paths.isNotEmpty) {
-                              setDialogState(
-                                () => pickedVideoPaths.addAll(paths),
-                              );
+                              setDialogState(() {
+                                pickedVideoPaths.addAll(paths);
+                                contentError = null;
+                              });
                             }
                           },
                           icon: const Icon(Icons.videocam_outlined),
@@ -303,10 +309,7 @@ class _TagDetailScreenState extends State<TagDetailScreen> {
                             pickedDocPaths.add(doc.path);
                             pickedDocNames.add(doc.name);
                           }
-                          if (labelController.text.trim().isEmpty &&
-                              pickedDocNames.length == 1) {
-                            labelController.text = pickedDocNames.first;
-                          }
+                          contentError = null;
                         });
                       }
                     },
@@ -358,13 +361,35 @@ class _TagDetailScreenState extends State<TagDetailScreen> {
                   TextField(
                     controller: valueController,
                     maxLines: selectedType == 'note' ? 3 : 1,
+                    onChanged: (_) {
+                      if (contentError != null) {
+                        setDialogState(() => contentError = null);
+                      }
+                    },
                     decoration: InputDecoration(
                       labelText: selectedType == 'note' ? 'Note Text' : 'URL',
                       hintText: selectedType == 'note'
                           ? 'Write a quick note...'
                           : 'https://...',
+                      errorText: contentError,
                     ),
                   ),
+                if (contentError != null &&
+                    (selectedType == 'image' ||
+                        selectedType == 'video' ||
+                        selectedType == 'document')) ...[
+                  const SizedBox(height: 8),
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    child: Text(
+                      contentError!,
+                      style: TextStyle(
+                        color: Theme.of(context).colorScheme.error,
+                        fontSize: 12,
+                      ),
+                    ),
+                  ),
+                ],
               ],
             ),
           ),
@@ -385,6 +410,30 @@ class _TagDetailScreenState extends State<TagDetailScreen> {
             FilledButton(
               onPressed: () {
                 final label = labelController.text.trim();
+
+                String? missingContentMessage;
+                if (selectedType == 'document' && pickedDocPaths.isEmpty) {
+                  missingContentMessage = 'Please pick at least one document';
+                } else if (selectedType == 'image' &&
+                    pickedImagePaths.isEmpty) {
+                  missingContentMessage = 'Please pick at least one image';
+                } else if (selectedType == 'video' &&
+                    pickedVideoPaths.isEmpty) {
+                  missingContentMessage = 'Please pick a video';
+                } else if ((selectedType == 'note' || selectedType == 'link') &&
+                    valueController.text.trim().isEmpty) {
+                  missingContentMessage = selectedType == 'note'
+                      ? 'Note cannot be empty'
+                      : 'Please enter a valid link';
+                }
+
+                if (missingContentMessage != null) {
+                  setDialogState(() {
+                    contentError = missingContentMessage;
+                  });
+                  return;
+                }
+
                 final List<String> itemValues;
                 if (selectedType == 'image') {
                   itemValues = pickedImagePaths;

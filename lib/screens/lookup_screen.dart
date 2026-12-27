@@ -467,6 +467,8 @@ class _LookupScreenState extends State<LookupScreen> {
     final itemLabelController = TextEditingController();
     final itemValueController = TextEditingController();
     String selectedType = 'link';
+    String? titleError;
+    String? contentError;
     List<String> pickedImagePaths = [];
     List<String> pickedVideoPaths = [];
     List<String> pickedDocPaths = [];
@@ -483,9 +485,15 @@ class _LookupScreenState extends State<LookupScreen> {
               children: [
                 TextField(
                   controller: titleController,
-                  decoration: const InputDecoration(
+                  onChanged: (_) {
+                    if (titleError != null) {
+                      setDialogState(() => titleError = null);
+                    }
+                  },
+                  decoration: InputDecoration(
                     labelText: 'Tag Title',
                     hintText: 'e.g. DSA Notes',
+                    errorText: titleError,
                   ),
                 ),
                 const SizedBox(height: 12),
@@ -510,6 +518,7 @@ class _LookupScreenState extends State<LookupScreen> {
                         pickedVideoPaths.clear();
                         pickedDocPaths.clear();
                         pickedDocNames.clear();
+                        contentError = null;
                       });
                     }
                   },
@@ -533,9 +542,10 @@ class _LookupScreenState extends State<LookupScreen> {
                               ImageSource.gallery,
                             );
                             if (paths.isNotEmpty) {
-                              setDialogState(
-                                () => pickedImagePaths.addAll(paths),
-                              );
+                              setDialogState(() {
+                                pickedImagePaths.addAll(paths);
+                                contentError = null;
+                              });
                             }
                           },
                           icon: const Icon(Icons.photo_library_outlined),
@@ -550,9 +560,10 @@ class _LookupScreenState extends State<LookupScreen> {
                               ImageSource.camera,
                             );
                             if (paths.isNotEmpty) {
-                              setDialogState(
-                                () => pickedImagePaths.addAll(paths),
-                              );
+                              setDialogState(() {
+                                pickedImagePaths.addAll(paths);
+                                contentError = null;
+                              });
                             }
                           },
                           icon: const Icon(Icons.camera_alt_outlined),
@@ -629,9 +640,10 @@ class _LookupScreenState extends State<LookupScreen> {
                               ImageSource.gallery,
                             );
                             if (paths.isNotEmpty) {
-                              setDialogState(
-                                () => pickedVideoPaths.addAll(paths),
-                              );
+                              setDialogState(() {
+                                pickedVideoPaths.addAll(paths);
+                                contentError = null;
+                              });
                             }
                           },
                           icon: const Icon(Icons.video_library_outlined),
@@ -646,9 +658,10 @@ class _LookupScreenState extends State<LookupScreen> {
                               ImageSource.camera,
                             );
                             if (paths.isNotEmpty) {
-                              setDialogState(
-                                () => pickedVideoPaths.addAll(paths),
-                              );
+                              setDialogState(() {
+                                pickedVideoPaths.addAll(paths);
+                                contentError = null;
+                              });
                             }
                           },
                           icon: const Icon(Icons.videocam_outlined),
@@ -703,6 +716,7 @@ class _LookupScreenState extends State<LookupScreen> {
                             pickedDocPaths.add(doc.path);
                             pickedDocNames.add(doc.name);
                           }
+                          contentError = null;
                         });
                       }
                     },
@@ -754,13 +768,35 @@ class _LookupScreenState extends State<LookupScreen> {
                   TextField(
                     controller: itemValueController,
                     maxLines: selectedType == 'note' ? 3 : 1,
+                    onChanged: (_) {
+                      if (contentError != null) {
+                        setDialogState(() => contentError = null);
+                      }
+                    },
                     decoration: InputDecoration(
                       labelText: selectedType == 'note' ? 'Note Text' : 'URL',
                       hintText: selectedType == 'note'
                           ? 'Write a quick reminder...'
                           : 'https://...',
+                      errorText: contentError,
                     ),
                   ),
+                if (contentError != null &&
+                    (selectedType == 'image' ||
+                        selectedType == 'video' ||
+                        selectedType == 'document')) ...[
+                  const SizedBox(height: 8),
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    child: Text(
+                      contentError!,
+                      style: TextStyle(
+                        color: Theme.of(context).colorScheme.error,
+                        fontSize: 12,
+                      ),
+                    ),
+                  ),
+                ],
               ],
             ),
           ),
@@ -782,7 +818,40 @@ class _LookupScreenState extends State<LookupScreen> {
               onPressed: () {
                 final title = titleController.text.trim();
                 final itemLabel = itemLabelController.text.trim();
-                if (title.isEmpty) return;
+
+                String? missingContentMessage;
+                if (selectedType == 'document' && pickedDocPaths.isEmpty) {
+                  missingContentMessage = 'Please pick at least one document';
+                } else if (selectedType == 'image' &&
+                    pickedImagePaths.isEmpty) {
+                  missingContentMessage = 'Please pick at least one image';
+                } else if (selectedType == 'video' &&
+                    pickedVideoPaths.isEmpty) {
+                  missingContentMessage = 'Please pick a video';
+                } else if ((selectedType == 'note' || selectedType == 'link') &&
+                    itemValueController.text.trim().isEmpty) {
+                  missingContentMessage = selectedType == 'note'
+                      ? 'Note cannot be empty'
+                      : 'Please enter a valid link';
+                }
+
+                // Check content first
+                if (missingContentMessage != null) {
+                  setDialogState(() {
+                    contentError = missingContentMessage;
+                    titleError = null;
+                  });
+                  return;
+                }
+
+                // Check Title if content is valid
+                if (title.isEmpty) {
+                  setDialogState(() {
+                    titleError = 'Tag title is required';
+                    contentError = null;
+                  });
+                  return;
+                }
 
                 final List<String> itemValues;
                 if (selectedType == 'image') {
