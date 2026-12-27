@@ -929,7 +929,7 @@ class _TagDetailScreenState extends State<TagDetailScreen> {
                             )
                           : isVideo
                           ? _VideoThumbnail(videoPath: item.value)
-                          : Icon(IconForItemType(item.type)),
+                          : Icon(iconForItemType(item.type)),
                       title: Text(item.label),
                       subtitle: Text(
                         isImage

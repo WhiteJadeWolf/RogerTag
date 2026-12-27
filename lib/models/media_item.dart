@@ -24,7 +24,7 @@ class MediaItem {
   );
 }
 
-IconData IconForItemType(String type) {
+IconData iconForItemType(String type) {
   switch (type) {
     case 'video':
       return Icons.play_circle_outline;
