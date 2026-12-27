@@ -84,7 +84,7 @@ class _TagDetailScreenState extends State<TagDetailScreen> {
       context: context,
       builder: (dialogContext) => StatefulBuilder(
         builder: (context, setDialogState) => AlertDialog(
-          title: const Text('Add Media Item'),
+          title: const Text('Add Item'),
           content: SingleChildScrollView(
             child: Column(
               mainAxisSize: MainAxisSize.min,
@@ -814,13 +814,13 @@ class _TagDetailScreenState extends State<TagDetailScreen> {
       ),
       floatingActionButton: FloatingActionButton.extended(
         onPressed: _showAddMediaDialog,
-        icon: const Icon(Icons.add_rounded),
-        label: const Text('Add Media'),
+        icon: Icon(Icons.add_rounded, size: 27),
+        label: const Text('Add Item'),
       ),
       body: widget.tag.items.isEmpty
           ? Center(
               child: Text(
-                'No media items yet. Tap "Add Media" to attach one.',
+                "No media items yet. Tap  'Add Item'  to attach one.",
                 style: TextStyle(color: Colors.grey[500]),
               ),
             )
