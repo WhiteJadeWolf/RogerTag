@@ -78,7 +78,7 @@ class _TagDetailScreenState extends State<TagDetailScreen> {
                       .map(
                         (type) => DropdownMenuItem(
                           value: type,
-                          child: Text(labelForMediaType(type)),
+                          child: Text(labelForItemType(type)),
                         ),
                       )
                       .toList(),
@@ -438,7 +438,7 @@ class _TagDetailScreenState extends State<TagDetailScreen> {
                         ? (itemValues.length > 1 ? '$label ${i + 1}' : label)
                         : (selectedType == 'document'
                               ? pickedDocNames[i]
-                              : labelForMediaType(selectedType));
+                              : labelForItemType(selectedType));
 
                     widget.tag.items.add(
                       MediaItem(
@@ -515,7 +515,7 @@ class _TagDetailScreenState extends State<TagDetailScreen> {
       context: context,
       builder: (dialogContext) => StatefulBuilder(
         builder: (context, setDialogState) => AlertDialog(
-          title: Text('Edit ${labelForMediaType(item.type)}'),
+          title: Text('Edit ${labelForItemType(item.type)}'),
           content: SingleChildScrollView(
             child: Column(
               mainAxisSize: MainAxisSize.min,
@@ -686,7 +686,7 @@ class _TagDetailScreenState extends State<TagDetailScreen> {
                   widget.tag.items[index] = MediaItem(
                     type: item.type,
                     label: newLabel.isEmpty
-                        ? labelForMediaType(item.type)
+                        ? labelForItemType(item.type)
                         : newLabel,
                     value: newValue,
                   );
@@ -711,7 +711,7 @@ class _TagDetailScreenState extends State<TagDetailScreen> {
       context,
       title: 'Move attachment to Bin?',
       message:
-          'Move "${item.label}" (${labelForMediaType(item.type)}) to the Bin? You can restore it within 30 days.',
+          'Move "${item.label}" (${labelForItemType(item.type)}) to the Bin? You can restore it within 30 days.',
     );
     if (!confirmed) return;
 
@@ -929,7 +929,7 @@ class _TagDetailScreenState extends State<TagDetailScreen> {
                             )
                           : isVideo
                           ? _VideoThumbnail(videoPath: item.value)
-                          : Icon(iconForMediaType(item.type)),
+                          : Icon(IconForItemType(item.type)),
                       title: Text(item.label),
                       subtitle: Text(
                         isImage

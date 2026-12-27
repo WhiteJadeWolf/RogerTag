@@ -79,7 +79,7 @@ class _BinScreenState extends State<BinScreen> {
                   leading: Icon(
                     isTag
                         ? Icons.label_outline
-                        : iconForMediaType(entry.item?.type ?? 'link'),
+                        : IconForItemType(entry.item?.type ?? 'link'),
                   ),
                   title: Text(title),
                   subtitle: Text(subtitle),
