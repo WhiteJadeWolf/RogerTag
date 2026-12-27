@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import '../theme/app_themes.dart';
+import '../appearance/app_themes.dart';
 
-export '../theme/app_themes.dart';
+export '../appearance/app_themes.dart';
 
 class AppSettings {
   static const String _themeKey = 'rogertag_theme_id';
