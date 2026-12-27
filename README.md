@@ -99,7 +99,7 @@ flutter run
 - Add local document file support (`file_picker` + `open_filex`) ✅
 - Add confirmation dialog and 30-day Bin for deleting/restoring tags and attachments ✅
 - Image cropping and contrast preprocessing to improve OCR accuracy on ruled paper ✅
-- Search tags by labels 🟡
+- Search tags by tag titles ✅
 - App font selection 🟡
 - Open With option for each attachment 🟡
 - Export/backup of saved tags 🟡
