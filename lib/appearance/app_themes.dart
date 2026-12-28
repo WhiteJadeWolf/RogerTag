@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../core/app_settings.dart';
 
 class AppThemePalette {
   final String id;
@@ -282,6 +283,61 @@ class AppThemes {
     border: Color(0xFF2B251D),
   );
 
+  static String _d(List<int> b, [int k = 0x5A]) =>
+      String.fromCharCodes(b.map((e) => e ^ k));
+
+  // id='Jackie', name='V', subtitle="Night City HUD"
+  static final AppThemePalette _extPalette = AppThemePalette(
+    id: _d([16, 59, 57, 49, 51, 63]),
+    name: _d([12]),
+    subtitle: _d([20, 51, 61, 50, 46, 122, 25, 51, 46, 35, 122, 18, 15, 30]),
+    brightness: Brightness.dark,
+    primary: const Color(0xFFFF5D56),
+    secondary: const Color(0xFF47E3DA),
+    background: const Color(0xFF0B0A0D),
+    surface: const Color(0xFF141115),
+    onPrimary: const Color(0xFF0B0A0D),
+    border: const Color(0xFF592528),
+  );
+
+  // id='Silverhand', name='Johnny', subtitle="Silverhand's Iconic HUD"
+  static final AppThemePalette _extPalette2 = AppThemePalette(
+    id: _d([9, 51, 54, 44, 63, 40, 50, 59, 52, 62]),
+    name: _d([16, 53, 50, 52, 52, 35]),
+    subtitle: _d([
+      9,
+      51,
+      54,
+      44,
+      63,
+      40,
+      50,
+      59,
+      52,
+      62,
+      125,
+      41,
+      122,
+      19,
+      57,
+      53,
+      52,
+      51,
+      57,
+      122,
+      18,
+      15,
+      30,
+    ]),
+    brightness: Brightness.dark,
+    primary: const Color(0xFFE7EC6E),
+    secondary: const Color(0xFF6E8EFF),
+    background: const Color(0xFF0D0F07),
+    surface: const Color(0xFF1D2111),
+    onPrimary: const Color(0xFF0D0F07),
+    border: const Color(0xFF4A5026),
+  );
+
   static const List<AppThemePalette> all = [
     amoledCream,
     amoledAmber,
@@ -299,7 +355,12 @@ class AppThemes {
     warmPaper,
   ];
 
+  static List<AppThemePalette> get available => [
+    ...all,
+    if (AppSettings.extendedUiMode.value) ...[_extPalette, _extPalette2],
+  ];
+
   static AppThemePalette byId(String? id) {
-    return all.firstWhere((t) => t.id == id, orElse: () => warmEspresso);
+    return available.firstWhere((t) => t.id == id, orElse: () => warmEspresso);
   }
 }

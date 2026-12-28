@@ -115,6 +115,9 @@ flutter:
         - asset: assets/fonts/JetBrainsMono-Regular.ttf
         - asset: assets/fonts/JetBrainsMono-Bold.ttf
           weight: 700
+    - family: HeaderAlt
+      fonts:
+        - asset: assets/fonts/relic.otf
     - family: Merriweather
       fonts:
         - asset: assets/fonts/Merriweather_24pt-Regular.ttf
@@ -125,6 +128,9 @@ flutter:
         - asset: assets/fonts/MapleMono-Regular.ttf
         - asset: assets/fonts/MapleMono-Bold.ttf
           weight: 700
+    - family: Kiroshi
+      fonts:
+        - asset: assets/fonts/Rajdhani-Medium.ttf
 
   # For details regarding fonts from package dependencies,
   # see https://flutter.dev/to/font-from-package

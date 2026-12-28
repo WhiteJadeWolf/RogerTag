@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../services/media_file_service.dart';
+import '../widgets/animations.dart';
 
 class ImageViewerScreen extends StatefulWidget {
   final String imagePath;
@@ -104,6 +105,8 @@ class _ImageViewerScreenState extends State<ImageViewerScreen>
 
   @override
   Widget build(BuildContext context) {
+    final noAnim = MediaQuery.disableAnimationsOf(context);
+
     return Scaffold(
       backgroundColor: Colors.black,
       body: Stack(
@@ -134,13 +137,15 @@ class _ImageViewerScreenState extends State<ImageViewerScreen>
               child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  IconButton(
+                  RotateSpinButton(
+                    icon: Icons.screen_rotation_alt_rounded,
                     color: Colors.white,
                     style: IconButton.styleFrom(
                       backgroundColor: Colors.black45,
                     ),
                     tooltip: _isLandscape ? 'Portrait' : 'Landscape',
-                    icon: Icon(Icons.screen_rotation_alt_rounded),
+                    turns: _isLandscape ? -0.25 : 0.25,
+                    noAnim: noAnim,
                     onPressed: _toggleOrientation,
                   ),
                   const SizedBox(width: 8),

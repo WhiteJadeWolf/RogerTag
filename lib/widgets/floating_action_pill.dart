@@ -2,6 +2,7 @@ import 'dart:ui';
 import 'package:flutter/material.dart';
 
 import '../core/app_settings.dart';
+import '../widgets/animations.dart';
 
 class FloatingActionPill extends StatelessWidget {
   final VoidCallback onSettings;
@@ -18,6 +19,7 @@ class FloatingActionPill extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
+    final noAnim = MediaQuery.disableAnimationsOf(context);
 
     return SafeArea(
       top: false,
@@ -41,10 +43,12 @@ class FloatingActionPill extends StatelessWidget {
               child: Row(
                 children: [
                   Expanded(
-                    child: _PillActionButton(
+                    child: PillActionButton(
                       icon: Icons.settings,
                       label: 'Settings',
                       color: colorScheme.onSurface,
+                      animType: PillIconAnim.spin,
+                      noAnim: noAnim,
                       onTap: onSettings,
                     ),
                   ),
@@ -70,10 +74,12 @@ class FloatingActionPill extends StatelessWidget {
                   ),
                   const SizedBox(width: 8),
                   Expanded(
-                    child: _PillActionButton(
+                    child: PillActionButton(
                       icon: Icons.add,
                       label: 'New Tag',
                       color: colorScheme.onSurface,
+                      animType: PillIconAnim.nudge,
+                      noAnim: noAnim,
                       onTap: onNewTag,
                     ),
                   ),
@@ -81,50 +87,6 @@ class FloatingActionPill extends StatelessWidget {
               ),
             ),
           ),
-        ),
-      ),
-    );
-  }
-}
-
-class _PillActionButton extends StatelessWidget {
-  final IconData icon;
-  final String label;
-  final Color color;
-  final VoidCallback onTap;
-
-  const _PillActionButton({
-    required this.icon,
-    required this.label,
-    required this.color,
-    required this.onTap,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(24),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: 12),
-        child: Row(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Icon(icon, size: 20, color: color),
-            const SizedBox(width: 6),
-            Flexible(
-              child: Text(
-                label,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                  color: color,
-                  fontWeight: FontWeight.w600,
-                  fontSize: 14,
-                ),
-              ),
-            ),
-          ],
         ),
       ),
     );

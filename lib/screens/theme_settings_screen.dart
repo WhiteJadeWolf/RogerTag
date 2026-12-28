@@ -10,13 +10,17 @@ class ThemeSettingsScreen extends StatelessWidget {
 
     return Scaffold(
       appBar: AppBar(title: const Text('Themes')),
-      body: ValueListenableBuilder(
-        valueListenable: AppSettings.theme,
-        builder: (context, currentPalette, _) {
+      body: ListenableBuilder(
+        listenable: Listenable.merge([
+          AppSettings.theme,
+          AppSettings.extendedUiMode,
+        ]),
+        builder: (context, _) {
+          final currentPalette = AppSettings.theme.value;
           return ListView(
             padding: const EdgeInsets.all(20),
             children: [
-              ...AppThemes.all.map((palette) {
+              ...AppThemes.available.map((palette) {
                 final isSelected = currentPalette.id == palette.id;
                 return Card(
                   shape: RoundedRectangleBorder(
