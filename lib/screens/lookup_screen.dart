@@ -17,6 +17,7 @@ import '../services/media_file_service.dart';
 import '../services/backup_service.dart';
 import '../widgets/floating_action_pill.dart';
 import '../widgets/confirm_delete_dialog.dart';
+import '../core/app_settings.dart';
 
 enum SearchMode { code, label }
 
@@ -997,13 +998,26 @@ class _LookupScreenState extends State<LookupScreen> {
 
     return Scaffold(
       appBar: AppBar(
-        title: Text(
-          'RogerTag',
-          style: TextStyle(
-            fontFamily: 'PlusJakartaSans',
-            fontWeight: FontWeight.w800,
-            letterSpacing: -0.3,
-          ),
+        title: ListenableBuilder(
+          listenable: Listenable.merge([
+            AppSettings.fontFamily,
+            AppSettings.fixAppTitleFont,
+          ]),
+          builder: (context, _) {
+            final isFixed = AppSettings.fixAppTitleFont.value;
+            final family = isFixed
+                ? 'PlusJakartaSans'
+                : (AppSettings.fontFamily.value ?? 'PlusJakartaSans');
+
+            return Text(
+              'RogerTag',
+              style: TextStyle(
+                fontFamily: family,
+                fontWeight: FontWeight.w800,
+                letterSpacing: -0.3,
+              ),
+            );
+          },
         ),
         actions: [
           IconButton(
@@ -1206,7 +1220,12 @@ class _LookupScreenState extends State<LookupScreen> {
                             ),
                       ),
                       FilterChip(
-                        label: const Text('Favorites'),
+                        label: Text(
+                          'Favorites',
+                          style: TextStyle(
+                            fontFamily: AppSettings.fontFamily.value,
+                          ),
+                        ),
                         showCheckmark: false,
                         avatar: Icon(
                           _favoritesOnly

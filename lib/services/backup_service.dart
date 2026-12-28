@@ -8,9 +8,10 @@ import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 
 import '../models/media_item.dart';
+import '../core/app_settings.dart';
 
 class BackupService {
-  /// Exports tags, bin entries, themeId, and all local media files into a .zip.
+  /// Exports tags, bin entries, font settings, custom font files, and all local media files into a .zip.
   /// Returns the saved path on success, or null if the user cancelled.
   static Future<String?> exportFullBackup({
     required List<Map<String, dynamic>> tagsJson,
@@ -80,12 +81,25 @@ class BackupService {
       }
     }
 
+    final fontsDir = await AppSettings.fontService.getFontsDirectory();
+    for (final entry in AppSettings.fontService.customFonts) {
+      final fontFile = File(p.join(fontsDir.path, entry.fileName));
+      if (fontFile.existsSync()) {
+        final bytes = fontFile.readAsBytesSync();
+        archive.addFile(
+          ArchiveFile('custom_fonts/${entry.fileName}', bytes.length, bytes),
+        );
+      }
+    }
+
     final payload = <String, dynamic>{
       'app': 'RogerTag',
       'version': 2,
       'exportedAt': now.toIso8601String(),
       'tags': clonedTags,
       'bin': ?clonedBin,
+      'font': AppSettings.fontService.toBackupJson(),
+      'fixAppTitleFont': AppSettings.fixAppTitleFont.value,
       'fileCount': copiedPaths.length,
     };
 
@@ -147,14 +161,33 @@ class BackupService {
       restoreDir.createSync(recursive: true);
     }
 
+    final fontsDir = await AppSettings.fontService.getFontsDirectory();
+
     final extractedPaths = <String, String>{};
     for (final entry in archive) {
-      if (entry.isFile && entry.name.startsWith('files/')) {
+      if (!entry.isFile) continue;
+
+      if (entry.name.startsWith('files/')) {
         final targetName = p.basename(entry.name);
         final outFile = File(p.join(restoreDir.path, targetName));
         await outFile.writeAsBytes(entry.content as List<int>);
         extractedPaths[entry.name] = outFile.path;
+      } else if (entry.name.startsWith('custom_fonts/')) {
+        final fontFileName = p.basename(entry.name);
+        final outFile = File(p.join(fontsDir.path, fontFileName));
+        await outFile.writeAsBytes(entry.content as List<int>, flush: true);
       }
+    }
+
+    final fontJson = decoded['font'];
+    if (fontJson is Map<String, dynamic>) {
+      await AppSettings.fontService.restoreFromBackup(fontJson);
+      AppSettings.fontFamily.value = AppSettings.fontService.activeFontFamily;
+    }
+
+    final fixTitle = decoded['fixAppTitleFont'];
+    if (fixTitle is bool) {
+      await AppSettings.setFixAppTitleFont(fixTitle);
     }
 
     void rewriteItemValue(Map<String, dynamic> itemMap) {

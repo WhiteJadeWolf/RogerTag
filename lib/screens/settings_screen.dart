@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../core/app_settings.dart';
 
 import 'theme_settings_screen.dart';
+import 'font_settings_screen.dart';
 
 class SettingsScreen extends StatelessWidget {
   final Future<String?> Function()? onExportBackup;
@@ -47,6 +48,41 @@ class SettingsScreen extends StatelessWidget {
                     context,
                     MaterialPageRoute(
                       builder: (_) => const ThemeSettingsScreen(),
+                    ),
+                  ),
+                );
+              },
+            ),
+          ),
+          const SizedBox(height: 12),
+          Card(
+            child: ValueListenableBuilder<String?>(
+              valueListenable: AppSettings.fontFamily,
+              builder: (context, _, _) {
+                return ListTile(
+                  leading: Icon(
+                    Icons.text_fields_rounded,
+                    color: colorScheme.primary,
+                  ),
+                  title: Text(
+                    'Fonts',
+                    style: TextStyle(
+                      color: colorScheme.primary,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                  subtitle: Text(
+                    AppSettings.fontService.activeFontLabel,
+                    style: TextStyle(color: colorScheme.onSurfaceVariant),
+                  ),
+                  trailing: Icon(
+                    Icons.chevron_right_rounded,
+                    color: colorScheme.onSurfaceVariant,
+                  ),
+                  onTap: () => Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                      builder: (_) => const FontSettingsScreen(),
                     ),
                   ),
                 );

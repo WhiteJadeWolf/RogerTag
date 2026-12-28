@@ -25,7 +25,7 @@ class AppThemePalette {
     required this.border,
   });
 
-  ThemeData toThemeData() {
+  ThemeData toThemeData({String? fontFamily}) {
     final isDark = brightness == Brightness.dark;
     final colorScheme = ColorScheme(
       brightness: brightness,
@@ -46,6 +46,7 @@ class AppThemePalette {
     return ThemeData(
       useMaterial3: true,
       brightness: brightness,
+      fontFamily: fontFamily,
       scaffoldBackgroundColor: background,
       colorScheme: colorScheme,
       appBarTheme: AppBarTheme(
