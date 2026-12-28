@@ -24,6 +24,7 @@ rogertag/
 ├── lib/
 │   ├── main.dart                                 # App entry point & RogerTagApp
 │   └── appearance/
+│   │   ├── app_fonts.dart                        # Fonts
 │   │   └── app_themes.dart                       # Themes
 │   └── core/
 │   │   └── app_settings.dart                     # Global App Settings
@@ -33,6 +34,7 @@ rogertag/
 │   │   └── roger_tag.dart                        # RogerTag model & JSON serialization
 │   ├── screens/
 │   │   ├── bin_screen.dart                       # 30-day Bin for restoring or permanently deleting tags/items
+│   │   ├── font_settings_screen.dart             # Font choice screen
 │   │   ├── image_viewer_screen.dart              # In-app image viewer
 │   │   ├── lookup_screen.dart                    # Home screen, fuzzy matcher, persistence, & tag creation
 │   │   ├── scanner_screen.dart                   # Camera preview and ML Kit OCR scanning flow
@@ -49,7 +51,7 @@ rogertag/
 ├── test/
 │   └── widget_test.dart                          # Widget tests
 ├── assets/
-│       ├── fonts/                                # Default app font assets
+│       ├── fonts/                                # Default font assets
 │       └── logo/                                 # Logo assets
 ├── android/                                      # Android runner & permissions
 ├── ios/                                          # iOS runner & permissions
@@ -107,4 +109,4 @@ flutter run
 - Search tags by tag titles ✅
 - Export/backup of saved tags ✅
 - Open With option for each attachment ✅
-- App font selection 🟡
+- App font selection ✅

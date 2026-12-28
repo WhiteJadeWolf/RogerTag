@@ -34,44 +34,45 @@ class RogerTagApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return ValueListenableBuilder<AppThemePalette>(
-      valueListenable: AppSettings.theme,
-      builder: (context, palette, _) {
-        return ValueListenableBuilder<bool>(
-          valueListenable: AppSettings.reduceAnimations,
-          builder: (context, disableAnimations, _) {
-            final baseTheme = palette.toThemeData();
-            final effectiveTheme = disableAnimations
-                ? baseTheme.copyWith(
-                    splashFactory: NoSplash.splashFactory,
-                    highlightColor: Colors.transparent,
-                    pageTransitionsTheme: const PageTransitionsTheme(
-                      builders: {
-                        TargetPlatform.android: _NoTransitionsBuilder(),
-                        TargetPlatform.iOS: _NoTransitionsBuilder(),
-                        TargetPlatform.linux: _NoTransitionsBuilder(),
-                        TargetPlatform.macOS: _NoTransitionsBuilder(),
-                        TargetPlatform.windows: _NoTransitionsBuilder(),
-                      },
-                    ),
-                  )
-                : baseTheme;
+    return ListenableBuilder(
+      listenable: Listenable.merge([
+        AppSettings.theme,
+        AppSettings.reduceAnimations,
+        AppSettings.fontFamily,
+      ]),
+      builder: (context, _) {
+        final disableAnimations = AppSettings.reduceAnimations.value;
+        final baseTheme = AppSettings.themeData;
 
-            return MaterialApp(
-              title: 'RogerTag',
-              debugShowCheckedModeBanner: false,
-              theme: effectiveTheme,
-              home: const LookupScreen(),
-              builder: (context, child) {
-                final mediaQuery = MediaQuery.of(context);
-                return MediaQuery(
-                  data: mediaQuery.copyWith(
-                    disableAnimations:
-                        disableAnimations || mediaQuery.disableAnimations,
-                  ),
-                  child: child ?? const SizedBox.shrink(),
-                );
-              },
+        final effectiveTheme = disableAnimations
+            ? baseTheme.copyWith(
+                splashFactory: NoSplash.splashFactory,
+                highlightColor: Colors.transparent,
+                pageTransitionsTheme: const PageTransitionsTheme(
+                  builders: {
+                    TargetPlatform.android: _NoTransitionsBuilder(),
+                    TargetPlatform.iOS: _NoTransitionsBuilder(),
+                    TargetPlatform.linux: _NoTransitionsBuilder(),
+                    TargetPlatform.macOS: _NoTransitionsBuilder(),
+                    TargetPlatform.windows: _NoTransitionsBuilder(),
+                  },
+                ),
+              )
+            : baseTheme;
+
+        return MaterialApp(
+          title: 'RogerTag',
+          debugShowCheckedModeBanner: false,
+          theme: effectiveTheme,
+          home: const LookupScreen(),
+          builder: (context, child) {
+            final mediaQuery = MediaQuery.of(context);
+            return MediaQuery(
+              data: mediaQuery.copyWith(
+                disableAnimations:
+                    disableAnimations || mediaQuery.disableAnimations,
+              ),
+              child: child ?? const SizedBox.shrink(),
             );
           },
         );

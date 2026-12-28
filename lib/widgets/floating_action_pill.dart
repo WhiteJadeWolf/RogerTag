@@ -1,6 +1,8 @@
 import 'dart:ui';
 import 'package:flutter/material.dart';
 
+import '../core/app_settings.dart';
+
 class FloatingActionPill extends StatelessWidget {
   final VoidCallback onSettings;
   final VoidCallback onScan;
@@ -56,7 +58,8 @@ class FloatingActionPill extends StatelessWidget {
                         foregroundColor: colorScheme.onPrimary,
                         padding: const EdgeInsets.symmetric(horizontal: 22),
                         shape: const StadiumBorder(),
-                        textStyle: const TextStyle(
+                        textStyle: TextStyle(
+                          fontFamily: AppSettings.fontFamily.value,
                           fontWeight: FontWeight.w700,
                           fontSize: 15,
                         ),
