@@ -70,7 +70,6 @@ class FontService extends ChangeNotifier {
     ),
   ];
 
-  // id='2077', name='Samurai', subtitle='Kiroshi'
   static final AppFontOption _extPreset = AppFontOption(
     id: _d([104, 106, 109, 109]),
     label: _d([9, 59, 55, 47, 40, 59, 51]),

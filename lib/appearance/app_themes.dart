@@ -286,7 +286,6 @@ class AppThemes {
   static String _d(List<int> b, [int k = 0x5A]) =>
       String.fromCharCodes(b.map((e) => e ^ k));
 
-  // id='Jackie', name='V', subtitle="Night City HUD"
   static final AppThemePalette _extPalette = AppThemePalette(
     id: _d([16, 59, 57, 49, 51, 63]),
     name: _d([12]),
@@ -300,7 +299,6 @@ class AppThemes {
     border: const Color(0xFF592528),
   );
 
-  // id='Silverhand', name='Johnny', subtitle="Silverhand's Iconic HUD"
   static final AppThemePalette _extPalette2 = AppThemePalette(
     id: _d([9, 51, 54, 44, 63, 40, 50, 59, 52, 62]),
     name: _d([16, 53, 50, 52, 52, 35]),
