@@ -4,6 +4,7 @@ import '../core/app_settings.dart';
 
 import 'theme_settings_screen.dart';
 import 'font_settings_screen.dart';
+import 'how_to_use_screen.dart';
 
 class SettingsScreen extends StatelessWidget {
   final Future<String?> Function()? onExportBackup;
@@ -265,6 +266,34 @@ class SettingsScreen extends StatelessWidget {
                       },
                     ),
                 ],
+              ),
+            ),
+            const SizedBox(height: 12),
+            Card(
+              child: ListTile(
+                leading: Icon(
+                  Icons.info_outline_rounded,
+                  color: colorScheme.primary,
+                ),
+                title: Text(
+                  'How to use',
+                  style: TextStyle(
+                    color: colorScheme.primary,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+                subtitle: Text(
+                  'Quick guide and tips for writing scannable tags',
+                  style: TextStyle(color: colorScheme.onSurfaceVariant),
+                ),
+                trailing: Icon(
+                  Icons.chevron_right_rounded,
+                  color: colorScheme.onSurfaceVariant,
+                ),
+                onTap: () => Navigator.push(
+                  context,
+                  MaterialPageRoute(builder: (_) => const HowToUseScreen()),
+                ),
               ),
             ),
           ],
