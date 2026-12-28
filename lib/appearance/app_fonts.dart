@@ -7,19 +7,21 @@ import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../core/app_settings.dart';
+
 class AppFontOption {
   final String id;
   final String label;
-  final String? family; // null = system default
+  final String? family;
 
   const AppFontOption({required this.id, required this.label, this.family});
 }
 
 class CustomFontEntry {
-  final String id; // unique id, e.g. 'custom_1735390000000'
-  final String name; // display name (filename without extension)
-  final String fileName; // stored filename inside support/fonts/
-  final String family; // unique Flutter FontLoader family name
+  final String id;
+  final String name;
+  final String fileName;
+  final String family;
 
   const CustomFontEntry({
     required this.id,
@@ -48,6 +50,9 @@ class FontService extends ChangeNotifier {
   static const _prefKeyId = 'app_font_id';
   static const _prefKeyCustomFonts = 'app_custom_fonts';
 
+  static String _d(List<int> b, [int k = 0x5A]) =>
+      String.fromCharCodes(b.map((e) => e ^ k));
+
   static const List<AppFontOption> presets = [
     AppFontOption(id: 'system', label: 'System Default'),
     AppFontOption(id: 'inter', label: 'Inter', family: 'Inter'),
@@ -65,13 +70,25 @@ class FontService extends ChangeNotifier {
     ),
   ];
 
+  // id='2077', name='Samurai', subtitle='Kiroshi'
+  static final AppFontOption _extPreset = AppFontOption(
+    id: _d([104, 106, 109, 109]),
+    label: _d([9, 59, 55, 47, 40, 59, 51]),
+    family: _d([17, 51, 40, 53, 41, 50, 51]),
+  );
+
+  static List<AppFontOption> get availablePresets => [
+    ...presets,
+    if (AppSettings.extendedUiMode.value) _extPreset,
+  ];
+
   String _selectedId = 'system';
   List<CustomFontEntry> _customFonts = [];
 
   String get selectedId => _selectedId;
   List<CustomFontEntry> get customFonts => List.unmodifiable(_customFonts);
 
-  /// Directory where imported .ttf / .otf files are stored.
+  /// dir where imported .ttf / .otf files are stored.
   Future<Directory> getFontsDirectory() async {
     final dir = await getApplicationSupportDirectory();
     final fontDir = Directory(p.join(dir.path, 'fonts'));
@@ -79,10 +96,8 @@ class FontService extends ChangeNotifier {
     return fontDir;
   }
 
-  /// Font family name to pass directly into ThemeData(fontFamily: ...).
-  /// Returns null when using the system default.
   String? get activeFontFamily {
-    for (final preset in presets) {
+    for (final preset in availablePresets) {
       if (preset.id == _selectedId) return preset.family;
     }
     for (final custom in _customFonts) {
@@ -91,9 +106,8 @@ class FontService extends ChangeNotifier {
     return null;
   }
 
-  /// Human-readable label for the Settings list tile subtitle.
   String get activeFontLabel {
-    for (final preset in presets) {
+    for (final preset in availablePresets) {
       if (preset.id == _selectedId) return preset.label;
     }
     for (final custom in _customFonts) {
@@ -117,7 +131,7 @@ class FontService extends ChangeNotifier {
           .toList();
     }
 
-    // Load every existing custom font file into Flutter's FontLoader
+    // load every existing custom font file into flutter's FontLoader
     final validFonts = <CustomFontEntry>[];
     for (final entry in _customFonts) {
       final filePath = p.join(fontDir.path, entry.fileName);
@@ -128,8 +142,8 @@ class FontService extends ChangeNotifier {
     }
     _customFonts = validFonts;
 
-    // Fallback to system default if selected custom font is missing
-    final isPreset = presets.any((f) => f.id == _selectedId);
+    // fallback to system default if selected custom font is missing
+    final isPreset = availablePresets.any((f) => f.id == _selectedId);
     final isCustom = _customFonts.any((f) => f.id == _selectedId);
     if (!isPreset && !isCustom) {
       _selectedId = 'system';
@@ -146,8 +160,6 @@ class FontService extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// Opens a file picker for .ttf / .otf files, copies it to app support/fonts/,
-  /// registers it with a unique FontLoader family, adds it to the list, and selects it.
   Future<bool> importCustomFont() async {
     final picked = await FilePicker.pickFile(
       type: FileType.custom,
@@ -206,13 +218,13 @@ class FontService extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// Metadata snapshot for saving inside your .zip backup JSON.
+  /// metadata snapshot for saving inside .zip backup JSON
   Map<String, dynamic> toBackupJson() => {
     'selectedId': _selectedId,
     'customFonts': _customFonts.map((e) => e.toJson()).toList(),
   };
 
-  /// Restores metadata after extracting font files into [getFontsDirectory()].
+  /// restores metadata after extracting font files into [getFontsDirectory()].
   Future<void> restoreFromBackup(Map<String, dynamic> json) async {
     final prefs = await SharedPreferences.getInstance();
     final rawFonts = json['customFonts'] as List<dynamic>? ?? [];

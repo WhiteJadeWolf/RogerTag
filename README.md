@@ -110,8 +110,8 @@ flutter run
 - Export/backup of saved tags ✅
 - Open With option for each attachment ✅
 - App font selection ✅
+- Improve UI animations ✅
 - Add a 'How to use' screen 🟡
-- Improve UI animations 🟡
 - Add an 'Open Tag automatically' and a 'Open attachment' button (if tag contains single attachment) 🟡
 - Add app version at the bottom right of settings 🟡
 - Add app icon and splash screen 🟡

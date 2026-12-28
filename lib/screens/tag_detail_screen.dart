@@ -6,6 +6,7 @@ import 'package:open_filex/open_filex.dart';
 
 import '../widgets/local_video_player_dialog.dart';
 import '../widgets/confirm_delete_dialog.dart';
+import '../widgets/animations.dart';
 import '../models/media_item.dart';
 import '../models/roger_tag.dart';
 import '../services/media_file_service.dart';
@@ -35,6 +36,8 @@ class TagDetailScreen extends StatefulWidget {
 }
 
 class _TagDetailScreenState extends State<TagDetailScreen> {
+  final Set<MediaItem> _deletingItems = {};
+  final _addIconKey = GlobalKey<NudgeIconState>();
   void _showImagePreview(String label, String imagePath) {
     final file = File(imagePath);
     if (!file.existsSync()) {
@@ -713,9 +716,17 @@ class _TagDetailScreenState extends State<TagDetailScreen> {
       message:
           'Move "${item.label}" (${labelForItemType(item.type)}) to the Bin? You can restore it within 30 days.',
     );
-    if (!confirmed) return;
+    if (!confirmed || !mounted) return;
+
+    final noAnim = MediaQuery.disableAnimationsOf(context);
+    if (!noAnim) {
+      setState(() => _deletingItems.add(item));
+      await Future.delayed(const Duration(milliseconds: 400));
+      if (!mounted) return;
+    }
 
     setState(() {
+      _deletingItems.remove(item);
       widget.tag.items.removeAt(index);
     });
     widget.onMoveItemToBin(item);
@@ -725,6 +736,7 @@ class _TagDetailScreenState extends State<TagDetailScreen> {
   @override
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
+    final noAnim = MediaQuery.disableAnimationsOf(context);
 
     return Scaffold(
       appBar: AppBar(
@@ -764,24 +776,21 @@ class _TagDetailScreenState extends State<TagDetailScreen> {
           ],
         ),
         actions: [
-          IconButton(
-            icon: Icon(
-              widget.tag.isFavorite
-                  ? Icons.star_rounded
-                  : Icons.star_border_rounded,
-              color: widget.tag.isFavorite ? colorScheme.primary : null,
-            ),
+          JiggleStarButton(
+            isFavorite: widget.tag.isFavorite,
+            color: colorScheme.primary,
             tooltip: widget.tag.isFavorite
                 ? 'Remove from Favorites'
                 : 'Add to Favorites',
+            noAnim: noAnim,
             onPressed: () {
               widget.onToggleFavorite();
               setState(() {});
             },
           ),
-          IconButton(
-            icon: const Icon(Icons.edit_rounded),
+          PulseEditButton(
             tooltip: 'Rename Tag',
+            noAnim: noAnim,
             onPressed: _showRenameTagDialog,
           ),
           IconButton(
@@ -795,8 +804,16 @@ class _TagDetailScreenState extends State<TagDetailScreen> {
         ],
       ),
       floatingActionButton: FloatingActionButton.extended(
-        onPressed: _showAddItemDialog,
-        icon: Icon(Icons.add_rounded, size: 27),
+        onPressed: () async {
+          await _addIconKey.currentState?.play();
+          if (mounted) _showAddItemDialog();
+        },
+        icon: NudgeIcon(
+          key: _addIconKey,
+          icon: Icons.add_rounded,
+          size: 27,
+          noAnim: noAnim,
+        ),
         label: const Text('Add Item'),
       ),
       body: widget.tag.items.isEmpty
@@ -901,87 +918,110 @@ class _TagDetailScreenState extends State<TagDetailScreen> {
                     !item.value.startsWith('http://') &&
                     !item.value.startsWith('https://');
 
+                final isDeleting = _deletingItems.contains(item);
+                final animDuration = noAnim
+                    ? Duration.zero
+                    : const Duration(milliseconds: 400);
+
                 return ReorderableDelayedDragStartListener(
                   key: ObjectKey(item),
                   index: index,
-                  child: Card(
-                    margin: const EdgeInsets.only(bottom: 10),
-                    clipBehavior: Clip.antiAlias,
-                    child: ListTile(
-                      splashColor: Colors.transparent,
-                      hoverColor: Colors.transparent,
-                      focusColor: Colors.transparent,
-                      contentPadding: const EdgeInsets.only(
-                        left: 14,
-                        right: 12,
-                        top: 4,
-                        bottom: 4,
-                      ),
-                      leading: isImage && File(item.value).existsSync()
-                          ? ClipRRect(
-                              borderRadius: BorderRadius.circular(6),
-                              child: Image.file(
-                                File(item.value),
-                                width: 50,
-                                height: 50,
-                                fit: BoxFit.cover,
+                  child: AnimatedOpacity(
+                    duration: animDuration,
+                    opacity: isDeleting ? 0.0 : 1.0,
+                    curve: Curves.easeOut,
+                    child: AnimatedAlign(
+                      duration: animDuration,
+                      curve: Curves.easeInOutCubic,
+                      alignment: Alignment.topCenter,
+                      heightFactor: isDeleting ? 0.0 : 1.0,
+                      child: ClipRect(
+                        child: Card(
+                          margin: const EdgeInsets.only(bottom: 10),
+                          clipBehavior: Clip.antiAlias,
+                          child: ListTile(
+                            splashColor: Colors.transparent,
+                            hoverColor: Colors.transparent,
+                            focusColor: Colors.transparent,
+                            contentPadding: const EdgeInsets.only(
+                              left: 14,
+                              right: 12,
+                              top: 4,
+                              bottom: 4,
+                            ),
+                            leading: isImage && File(item.value).existsSync()
+                                ? ClipRRect(
+                                    borderRadius: BorderRadius.circular(6),
+                                    child: Image.file(
+                                      File(item.value),
+                                      width: 50,
+                                      height: 50,
+                                      fit: BoxFit.cover,
+                                    ),
+                                  )
+                                : isVideo
+                                ? _VideoThumbnail(videoPath: item.value)
+                                : Icon(iconForItemType(item.type)),
+                            title: Text(item.label),
+                            subtitle: Text(
+                              isImage
+                                  ? 'Image (tap to view)'
+                                  : isVideo
+                                  ? 'Video (tap to play)'
+                                  : isLocalDoc
+                                  ? 'Document (tap to open)'
+                                  : item.value,
+                              style: TextStyle(
+                                color: colorScheme.onSurfaceVariant.withValues(
+                                  alpha: 0.6,
+                                ),
                               ),
-                            )
-                          : isVideo
-                          ? _VideoThumbnail(videoPath: item.value)
-                          : Icon(iconForItemType(item.type)),
-                      title: Text(item.label),
-                      subtitle: Text(
-                        isImage
-                            ? 'Image (tap to view)'
-                            : isVideo
-                            ? 'Video (tap to play)'
-                            : isLocalDoc
-                            ? 'Document (tap to open)'
-                            : item.value,
-                        style: TextStyle(
-                          color: colorScheme.onSurfaceVariant.withValues(
-                            alpha: 0.6,
+                            ),
+                            trailing: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                PulseEditButton(
+                                  tooltip: 'Edit item',
+                                  iconSize: 20,
+                                  visualDensity: VisualDensity.compact,
+                                  padding: const EdgeInsets.all(6),
+                                  constraints: const BoxConstraints(),
+                                  noAnim: noAnim,
+                                  onPressed: () => _showEditItemDialog(index),
+                                ),
+                                IconButton(
+                                  icon: const Icon(
+                                    Icons.close_rounded,
+                                    size: 20,
+                                  ),
+                                  tooltip: 'Remove item',
+                                  visualDensity: VisualDensity.compact,
+                                  padding: const EdgeInsets.all(6),
+                                  constraints: const BoxConstraints(),
+                                  onPressed: () => _deleteItem(index),
+                                ),
+                              ],
+                            ),
+                            onTap: isNote
+                                ? null
+                                : isImage
+                                ? () =>
+                                      _showImagePreview(item.label, item.value)
+                                : isVideo
+                                ? () => showDialog(
+                                    context: context,
+                                    useSafeArea: false,
+                                    builder: (_) => LocalVideoPlayerDialog(
+                                      label: item.label,
+                                      videoPath: item.value,
+                                    ),
+                                  )
+                                : isLocalDoc
+                                ? () => OpenFilex.open(item.value)
+                                : () => openExternalUrl(context, item.value),
                           ),
                         ),
                       ),
-                      trailing: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          IconButton(
-                            icon: const Icon(Icons.edit_rounded, size: 20),
-                            tooltip: 'Edit item',
-                            visualDensity: VisualDensity.compact,
-                            padding: const EdgeInsets.all(6),
-                            constraints: const BoxConstraints(),
-                            onPressed: () => _showEditItemDialog(index),
-                          ),
-                          IconButton(
-                            icon: const Icon(Icons.close_rounded, size: 20),
-                            tooltip: 'Remove item',
-                            visualDensity: VisualDensity.compact,
-                            padding: const EdgeInsets.all(6),
-                            constraints: const BoxConstraints(),
-                            onPressed: () => _deleteItem(index),
-                          ),
-                        ],
-                      ),
-                      onTap: isNote
-                          ? null
-                          : isImage
-                          ? () => _showImagePreview(item.label, item.value)
-                          : isVideo
-                          ? () => showDialog(
-                              context: context,
-                              useSafeArea: false,
-                              builder: (_) => LocalVideoPlayerDialog(
-                                label: item.label,
-                                videoPath: item.value,
-                              ),
-                            )
-                          : isLocalDoc
-                          ? () => OpenFilex.open(item.value)
-                          : () => openExternalUrl(context, item.value),
                     ),
                   ),
                 );

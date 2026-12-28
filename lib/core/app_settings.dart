@@ -10,9 +10,11 @@ class AppSettings {
   static const String _themeKey = 'rogertag_theme_id';
   static const String _reduceAnimationsKey = 'rogertag_reduce_animations';
   static const _fixAppTitleKey = 'fix_app_title_font';
+  static const _extendedKey = 'ui_extended_profile';
 
   static final FontService fontService = FontService();
   static final ValueNotifier<bool> fixAppTitleFont = ValueNotifier<bool>(true);
+  static final ValueNotifier<bool> extendedUiMode = ValueNotifier<bool>(false);
 
   static final ValueNotifier<AppThemePalette> theme =
       ValueNotifier<AppThemePalette>(AppThemes.warmEspresso);
@@ -39,9 +41,10 @@ class AppSettings {
 
   static Future<void> load() async {
     final prefs = await SharedPreferences.getInstance();
-    theme.value = AppThemes.byId(prefs.getString(_themeKey));
     reduceAnimations.value = prefs.getBool(_reduceAnimationsKey) ?? false;
+    extendedUiMode.value = prefs.getBool(_extendedKey) ?? false;
     await fontService.load(prefs);
+    theme.value = AppThemes.byId(prefs.getString(_themeKey));
     fontFamily.value = fontService.activeFontFamily;
     fontService.addListener(() {
       fontFamily.value = fontService.activeFontFamily;
@@ -61,6 +64,13 @@ class AppSettings {
     reduceAnimations.value = value;
     final prefs = await SharedPreferences.getInstance();
     await prefs.setBool(_reduceAnimationsKey, value);
+  }
+
+  static Future<void> enableExtendedUi() async {
+    if (extendedUiMode.value) return;
+    extendedUiMode.value = true;
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setBool(_extendedKey, true);
   }
 
   static Future<void> setFont(String id) async {

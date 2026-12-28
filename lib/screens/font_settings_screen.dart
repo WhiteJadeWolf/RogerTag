@@ -10,6 +10,7 @@ class FontSettingsScreen extends StatefulWidget {
 }
 
 class _FontSettingsScreenState extends State<FontSettingsScreen> {
+  final Set<String> _deletingFonts = {};
   bool _importing = false;
 
   Future<void> _handleImport() async {
@@ -27,10 +28,36 @@ class _FontSettingsScreenState extends State<FontSettingsScreen> {
     }
   }
 
+  Future<void> _deleteCustomFont(dynamic entry) async {
+    final confirmed = await confirmDeleteDialog(
+      context,
+      title: 'Remove custom font?',
+      message:
+          'Delete "${entry.name}" from RogerTag? '
+          'If it is currently active, the app will switch back to System Default.',
+    );
+    if (!confirmed || !mounted) return;
+
+    final noAnim = MediaQuery.disableAnimationsOf(context);
+    if (!noAnim) {
+      setState(() => _deletingFonts.add(entry.id));
+      await Future.delayed(const Duration(milliseconds: 400));
+      if (!mounted) return;
+    }
+
+    await AppSettings.removeCustomFont(entry.id);
+    if (!mounted) return;
+    setState(() => _deletingFonts.remove(entry.id));
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
+    final noAnim = MediaQuery.disableAnimationsOf(context);
+    final animDuration = noAnim
+        ? Duration.zero
+        : const Duration(milliseconds: 400);
 
     return Scaffold(
       appBar: AppBar(title: const Text('Font')),
@@ -38,6 +65,7 @@ class _FontSettingsScreenState extends State<FontSettingsScreen> {
         listenable: Listenable.merge([
           AppSettings.fontService,
           AppSettings.fixAppTitleFont,
+          AppSettings.extendedUiMode,
         ]),
         builder: (context, _) {
           final fontService = AppSettings.fontService;
@@ -120,7 +148,7 @@ class _FontSettingsScreenState extends State<FontSettingsScreen> {
                   ),
                 ),
               ),
-              ...FontService.presets.map((option) {
+              ...FontService.availablePresets.map((option) {
                 final isSelected = selectedId == option.id;
                 return Card(
                   elevation: 0,
@@ -180,58 +208,68 @@ class _FontSettingsScreenState extends State<FontSettingsScreen> {
                 ),
               ...fontService.customFonts.map((entry) {
                 final isSelected = selectedId == entry.id;
-                return Card(
-                  elevation: 0,
-                  margin: const EdgeInsets.only(bottom: 8),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(14),
-                    side: BorderSide(
-                      color: isSelected
-                          ? colorScheme.primary
-                          : Colors.transparent,
-                    ),
-                  ),
-                  child: ListTile(
-                    title: Text(
-                      entry.name,
-                      style: TextStyle(fontFamily: entry.family),
-                    ),
-                    subtitle: Text(
-                      'Aa Bb Cc  •  123',
-                      style: TextStyle(
-                        fontFamily: entry.family,
-                        color: colorScheme.onSurfaceVariant,
+                final isDeleting = _deletingFonts.contains(entry.id);
+
+                return AnimatedOpacity(
+                  key: ValueKey(entry.id),
+                  duration: animDuration,
+                  opacity: isDeleting ? 0.0 : 1.0,
+                  curve: Curves.easeOut,
+                  child: AnimatedAlign(
+                    duration: animDuration,
+                    curve: Curves.easeInOutCubic,
+                    alignment: Alignment.topCenter,
+                    heightFactor: isDeleting ? 0.0 : 1.0,
+                    child: ClipRect(
+                      child: Card(
+                        elevation: 0,
+                        margin: const EdgeInsets.only(bottom: 8),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(14),
+                          side: BorderSide(
+                            color: isSelected
+                                ? colorScheme.primary
+                                : Colors.transparent,
+                          ),
+                        ),
+                        child: ListTile(
+                          title: Text(
+                            entry.name,
+                            style: TextStyle(fontFamily: entry.family),
+                          ),
+                          subtitle: Text(
+                            'Aa Bb Cc  •  123',
+                            style: TextStyle(
+                              fontFamily: entry.family,
+                              color: colorScheme.onSurfaceVariant,
+                            ),
+                          ),
+                          trailing: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              IconButton(
+                                icon: const Icon(Icons.delete_forever_rounded),
+                                color: colorScheme.error,
+                                tooltip: 'Remove font',
+                                onPressed: isDeleting
+                                    ? null
+                                    : () => _deleteCustomFont(entry),
+                              ),
+
+                              isSelected
+                                  ? Icon(
+                                      Icons.check_circle_rounded,
+                                      color: colorScheme.primary,
+                                    )
+                                  : const Icon(Icons.circle_outlined),
+                            ],
+                          ),
+                          onTap: isDeleting
+                              ? null
+                              : () => AppSettings.setFont(entry.id),
+                        ),
                       ),
                     ),
-                    trailing: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        IconButton(
-                          icon: const Icon(Icons.delete_forever_rounded),
-                          color: colorScheme.error,
-                          tooltip: 'Remove font',
-                          onPressed: () async {
-                            final confirmed = await confirmDeleteDialog(
-                              context,
-                              title: 'Remove custom font?',
-                              message:
-                                  'Delete "${entry.name}" from RogerTag? '
-                                  'If it is currently active, the app will switch back to System Default.',
-                            );
-                            if (confirmed && mounted) {
-                              await AppSettings.removeCustomFont(entry.id);
-                            }
-                          },
-                        ),
-                        isSelected
-                            ? Icon(
-                                Icons.check_circle_rounded,
-                                color: colorScheme.primary,
-                              )
-                            : const Icon(Icons.circle_outlined),
-                      ],
-                    ),
-                    onTap: () => AppSettings.setFont(entry.id),
                   ),
                 );
               }),

@@ -17,6 +17,7 @@ import '../services/media_file_service.dart';
 import '../services/backup_service.dart';
 import '../widgets/floating_action_pill.dart';
 import '../widgets/confirm_delete_dialog.dart';
+import '../widgets/animations.dart';
 import '../core/app_settings.dart';
 
 enum SearchMode { code, label }
@@ -72,6 +73,9 @@ class _LookupScreenState extends State<LookupScreen> {
   List<RogerTag> _results = [];
   String _statusMessage = 'Scan a code, type one, or pick a saved tag below';
   bool _favoritesOnly = false;
+  final Set<String> _deletingCodes = {};
+  final Map<String, GlobalKey> _itemKeys = {};
+  final Map<String, double> _lastTopOffsets = {};
 
   @override
   void initState() {
@@ -189,6 +193,24 @@ class _LookupScreenState extends State<LookupScreen> {
   void _toggleFavorite(String code) {
     final tag = _tags[code];
     if (tag == null) return;
+
+    final noAnim = MediaQuery.disableAnimationsOf(context);
+    if (!noAnim) {
+      final prefix = _favoritesOnly ? 'fav_' : 'all_';
+      _lastTopOffsets.clear();
+      for (final entry in _itemKeys.entries) {
+        if (!entry.key.startsWith(prefix)) continue;
+        final ctx = entry.value.currentContext;
+        if (ctx != null) {
+          final box = ctx.findRenderObject() as RenderBox?;
+          if (box != null && box.hasSize) {
+            final tagCode = entry.key.substring(prefix.length);
+            _lastTopOffsets[tagCode] = box.localToGlobal(Offset.zero).dy;
+          }
+        }
+      }
+    }
+
     setState(() {
       tag.isFavorite = !tag.isFavorite;
     });
@@ -220,9 +242,17 @@ class _LookupScreenState extends State<LookupScreen> {
       message:
           'Move "${tag.title}" ($code) and all of its attachments to the Bin? You can restore it within 30 days.',
     );
-    if (!confirmed) return;
+    if (!confirmed || !mounted) return;
+
+    final noAnim = MediaQuery.disableAnimationsOf(context);
+    if (!noAnim) {
+      setState(() => _deletingCodes.add(code));
+      await Future.delayed(const Duration(milliseconds: 400));
+      if (!mounted) return;
+    }
 
     setState(() {
+      _deletingCodes.remove(code);
       _tags.remove(code);
       _bin.insert(
         0,
@@ -917,69 +947,103 @@ class _LookupScreenState extends State<LookupScreen> {
         ? '1 item attached'
         : '$count items attached';
     final colorScheme = Theme.of(context).colorScheme;
+    final noAnim = MediaQuery.disableAnimationsOf(context);
+    final isDeleting = _deletingCodes.contains(tag.code);
+    final animDuration = noAnim
+        ? Duration.zero
+        : const Duration(milliseconds: 400);
 
-    return Card(
-      color: highlighted
-          ? colorScheme.primaryContainer.withValues(alpha: 0.35)
-          : null,
-      child: ListTile(
-        leading: Container(
-          width: 78,
-          height: 40,
-          alignment: Alignment.center,
-          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 8),
-          decoration: BoxDecoration(
-            color: colorScheme.primaryContainer,
-            borderRadius: BorderRadius.circular(7),
-          ),
-          child: FittedBox(
-            fit: BoxFit.scaleDown,
-            child: Text(
-              tag.code,
-              maxLines: 1,
-              style: TextStyle(
-                fontSize: 13,
-                fontWeight: FontWeight.bold,
-                color: colorScheme.onPrimaryContainer,
-                letterSpacing: 0.5,
+    final card = AnimatedOpacity(
+      key: highlighted ? ValueKey('res_${tag.code}') : null,
+      duration: animDuration,
+      opacity: isDeleting ? 0.0 : 1.0,
+      curve: Curves.easeOut,
+      child: AnimatedAlign(
+        duration: animDuration,
+        curve: Curves.easeInOutCubic,
+        alignment: Alignment.topCenter,
+        heightFactor: isDeleting ? 0.0 : 1.0,
+        child: ClipRect(
+          child: Card(
+            color: highlighted
+                ? colorScheme.primaryContainer.withValues(alpha: 0.35)
+                : null,
+            child: ListTile(
+              leading: Container(
+                width: 78,
+                height: 40,
+                alignment: Alignment.center,
+                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 8),
+                decoration: BoxDecoration(
+                  color: colorScheme.primaryContainer,
+                  borderRadius: BorderRadius.circular(7),
+                ),
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text(
+                    tag.code,
+                    maxLines: 1,
+                    style: TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.bold,
+                      color: colorScheme.onPrimaryContainer,
+                      letterSpacing: 0.5,
+                    ),
+                  ),
+                ),
               ),
-            ),
-          ),
-        ),
-        title: Text(
-          tag.title,
-          maxLines: 1,
-          softWrap: false,
-          overflow: TextOverflow.fade,
-        ),
-        subtitle: Text(
-          subtitleText,
-          style: TextStyle(
-            color: colorScheme.onSurfaceVariant.withValues(alpha: 0.6),
-          ),
-        ),
-        trailing: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            IconButton(
-              icon: Icon(
-                tag.isFavorite ? Icons.star_rounded : Icons.star_border_rounded,
-                color: tag.isFavorite ? colorScheme.primary : null,
+              title: Text(
+                tag.title,
+                maxLines: 1,
+                softWrap: false,
+                overflow: TextOverflow.fade,
               ),
-              tooltip: tag.isFavorite
-                  ? 'Remove from Favorites'
-                  : 'Add to Favorites',
-              onPressed: () => _toggleFavorite(tag.code),
+              subtitle: Text(
+                subtitleText,
+                style: TextStyle(
+                  color: colorScheme.onSurfaceVariant.withValues(alpha: 0.6),
+                ),
+              ),
+              trailing: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  JiggleStarButton(
+                    isFavorite: tag.isFavorite,
+                    color: colorScheme.primary,
+                    tooltip: tag.isFavorite
+                        ? 'Remove from Favorites'
+                        : 'Add to Favorites',
+                    noAnim: noAnim,
+                    onPressed: () => _toggleFavorite(tag.code),
+                  ),
+                  IconButton(
+                    icon: const Icon(Icons.delete_outline),
+                    tooltip: 'Move to Bin',
+                    onPressed: () => _deleteTag(tag.code),
+                  ),
+                ],
+              ),
+              onTap: () => _openTagDetail(tag),
             ),
-            IconButton(
-              icon: const Icon(Icons.delete_outline),
-              tooltip: 'Move to Bin',
-              onPressed: () => _deleteTag(tag.code),
-            ),
-          ],
+          ),
         ),
-        onTap: () => _openTagDetail(tag),
       ),
+    );
+
+    if (highlighted) {
+      return card;
+    }
+
+    final keyId = '${_favoritesOnly ? 'fav' : 'all'}_${tag.code}';
+    final itemKey = _itemKeys.putIfAbsent(keyId, () => GlobalKey());
+
+    return ReorderSlideItem(
+      key: ValueKey(keyId),
+      measureKey: itemKey,
+      code: tag.code,
+      lastTopOffsets: _lastTopOffsets,
+      noAnim: noAnim,
+      child: KeyedSubtree(key: itemKey, child: card),
     );
   }
 
@@ -1008,14 +1072,16 @@ class _LookupScreenState extends State<LookupScreen> {
             final family = isFixed
                 ? 'PlusJakartaSans'
                 : (AppSettings.fontFamily.value ?? 'PlusJakartaSans');
+            final titleStyle = TextStyle(
+              fontFamily: family,
+              fontWeight: FontWeight.w800,
+              letterSpacing: -0.3,
+            );
 
-            return Text(
-              'RogerTag',
-              style: TextStyle(
-                fontFamily: family,
-                fontWeight: FontWeight.w800,
-                letterSpacing: -0.3,
-              ),
+            return HeaderTitleHost(
+              text: 'RogerTag',
+              style: titleStyle,
+              child: Text('RogerTag', style: titleStyle),
             );
           },
         ),
@@ -1209,61 +1275,120 @@ class _LookupScreenState extends State<LookupScreen> {
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      Text(
-                        _favoritesOnly
-                            ? 'Favorites (${displayedTags.length})'
-                            : 'Saved Tags (${savedTagsList.length})',
-                        style: Theme.of(context).textTheme.titleMedium
-                            ?.copyWith(
-                              color: colorScheme.primary,
-                              fontWeight: FontWeight.w700,
-                            ),
-                      ),
-                      FilterChip(
-                        label: Text(
-                          'Favorites',
-                          style: TextStyle(
-                            fontFamily: AppSettings.fontFamily.value,
-                          ),
-                        ),
-                        showCheckmark: false,
-                        avatar: Icon(
-                          _favoritesOnly
-                              ? Icons.star_rounded
-                              : Icons.star_border_rounded,
-                          size: 17,
-                          color: _favoritesOnly
-                              ? colorScheme.primary
-                              : colorScheme.onSurfaceVariant,
-                        ),
-                        selected: _favoritesOnly,
-                        onSelected: (selected) {
-                          setState(() => _favoritesOnly = selected);
+                      AnimatedSwitcher(
+                        duration: noAnim
+                            ? Duration.zero
+                            : const Duration(milliseconds: 220),
+                        switchInCurve: Curves.easeOutCubic,
+                        switchOutCurve: Curves.easeInCubic,
+                        layoutBuilder: (currentChild, previousChildren) {
+                          return Stack(
+                            alignment: Alignment.centerLeft,
+                            children: <Widget>[
+                              ...previousChildren,
+                              ?currentChild,
+                            ],
+                          );
                         },
+                        child: Text(
+                          _favoritesOnly
+                              ? 'Favorites (${displayedTags.length})'
+                              : 'Saved Tags (${savedTagsList.length})',
+                          key: ValueKey('header_$_favoritesOnly'),
+                          style: Theme.of(context).textTheme.titleMedium
+                              ?.copyWith(
+                                color: colorScheme.primary,
+                                fontWeight: FontWeight.w700,
+                              ),
+                        ),
+                      ),
+                      AnimatedScale(
+                        scale: _favoritesOnly ? 1.04 : 1.0,
+                        duration: noAnim
+                            ? Duration.zero
+                            : const Duration(milliseconds: 220),
+                        curve: Curves.easeOutCubic,
+                        child: FilterChip(
+                          label: Text(
+                            'Favorites',
+                            style: TextStyle(
+                              fontFamily: AppSettings.fontFamily.value,
+                            ),
+                          ),
+                          showCheckmark: false,
+                          avatar: AnimatedRotation(
+                            turns: _favoritesOnly ? 0.0 : -0.06,
+                            duration: noAnim
+                                ? Duration.zero
+                                : const Duration(milliseconds: 220),
+                            curve: Curves.easeOutCubic,
+                            child: AnimatedSwitcher(
+                              duration: noAnim
+                                  ? Duration.zero
+                                  : const Duration(milliseconds: 220),
+                              switchInCurve: Curves.easeOut,
+                              switchOutCurve: Curves.easeOut,
+                              child: Icon(
+                                _favoritesOnly
+                                    ? Icons.star_rounded
+                                    : Icons.star_border_rounded,
+                                key: ValueKey('filter_star_$_favoritesOnly'),
+                                size: 17,
+                                color: _favoritesOnly
+                                    ? colorScheme.primary
+                                    : colorScheme.onSurfaceVariant,
+                              ),
+                            ),
+                          ),
+                          selected: _favoritesOnly,
+                          onSelected: (selected) {
+                            setState(() => _favoritesOnly = selected);
+                          },
+                        ),
                       ),
                     ],
                   ),
                   const SizedBox(height: 8),
                   Expanded(
-                    child: displayedTags.isEmpty
-                        ? Center(
-                            child: Text(
-                              _favoritesOnly
-                                  ? 'No favorite tags yet. Tap the star icon on a tag to pin it.'
-                                  : 'No saved tags yet. Tap "New Tag" to create one.',
-                              style: TextStyle(
-                                color: colorScheme.onSurfaceVariant,
+                    child: AnimatedSwitcher(
+                      duration: noAnim
+                          ? Duration.zero
+                          : const Duration(milliseconds: 220),
+                      switchInCurve: Curves.easeOutCubic,
+                      switchOutCurve: Curves.easeInCubic,
+                      transitionBuilder: (child, animation) {
+                        if (noAnim) return child;
+                        final slide = Tween<Offset>(
+                          begin: const Offset(0, 0.03),
+                          end: Offset.zero,
+                        ).animate(animation);
+                        return FadeTransition(
+                          opacity: animation,
+                          child: SlideTransition(position: slide, child: child),
+                        );
+                      },
+                      child: displayedTags.isEmpty
+                          ? Center(
+                              key: ValueKey('empty_$_favoritesOnly'),
+                              child: Text(
+                                _favoritesOnly
+                                    ? 'No favorite tags yet. Tap the star icon on a tag to pin it.'
+                                    : 'No saved tags yet. Tap "New Tag" to create one.',
+                                style: TextStyle(
+                                  color: colorScheme.onSurfaceVariant,
+                                ),
+                                textAlign: TextAlign.center,
                               ),
-                              textAlign: TextAlign.center,
+                            )
+                          : ListView.builder(
+                              key: ValueKey('list_$_favoritesOnly'),
+                              padding: const EdgeInsets.only(bottom: 110),
+                              itemCount: displayedTags.length,
+                              itemBuilder: (context, index) {
+                                return _buildTagCard(displayedTags[index]);
+                              },
                             ),
-                          )
-                        : ListView.builder(
-                            padding: const EdgeInsets.only(bottom: 110),
-                            itemCount: displayedTags.length,
-                            itemBuilder: (context, index) {
-                              return _buildTagCard(displayedTags[index]);
-                            },
-                          ),
+                    ),
                   ),
                 ],
               ],
