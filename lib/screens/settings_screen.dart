@@ -116,6 +116,74 @@ class SettingsScreen extends StatelessWidget {
               },
             ),
           ),
+          const SizedBox(height: 12),
+          Card(
+            child: ListenableBuilder(
+              listenable: Listenable.merge([
+                AppSettings.openTagAutomatically,
+                AppSettings.openSingleAttachment,
+              ]),
+              builder: (context, _) {
+                final autoOpen = AppSettings.openTagAutomatically.value;
+                final openAttachment = AppSettings.openSingleAttachment.value;
+
+                return Column(
+                  children: [
+                    SwitchListTile(
+                      secondary: Icon(
+                        Icons.open_in_new_rounded,
+                        color: colorScheme.primary,
+                      ),
+                      title: Text(
+                        'Open Tag automatically',
+                        style: TextStyle(
+                          color: colorScheme.primary,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                      subtitle: Text(
+                        'Open a scanned tag right away',
+                        style: TextStyle(color: colorScheme.onSurfaceVariant),
+                      ),
+                      value: autoOpen,
+                      onChanged: AppSettings.setOpenTagAutomatically,
+                    ),
+                    Divider(
+                      height: 15,
+                      indent: 16,
+                      endIndent: 16,
+                      color: colorScheme.outlineVariant,
+                    ),
+                    SwitchListTile(
+                      secondary: Icon(
+                        Icons.attach_file_rounded,
+                        color: autoOpen
+                            ? colorScheme.primary
+                            : colorScheme.onSurfaceVariant,
+                      ),
+                      title: Text(
+                        'Open attachment',
+                        style: TextStyle(
+                          color: autoOpen
+                              ? colorScheme.primary
+                              : colorScheme.onSurfaceVariant,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                      subtitle: Text(
+                        'If tag contains a single attachment',
+                        style: TextStyle(color: colorScheme.onSurfaceVariant),
+                      ),
+                      value: openAttachment,
+                      onChanged: autoOpen
+                          ? AppSettings.setOpenSingleAttachment
+                          : null,
+                    ),
+                  ],
+                );
+              },
+            ),
+          ),
           if (onExportBackup != null || onImportBackup != null) ...[
             const SizedBox(height: 12),
             Card(

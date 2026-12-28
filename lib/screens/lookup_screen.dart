@@ -223,12 +223,29 @@ class _LookupScreenState extends State<LookupScreen> {
       MaterialPageRoute(builder: (_) => const ScannerScreen()),
     );
 
-    if (scannedCode != null && scannedCode.isNotEmpty) {
-      setState(() {
-        _searchMode = SearchMode.code;
-      });
-      _controller.text = scannedCode.replaceFirst(RegExp(r'^#+'), '');
-      _lookupCode(scannedCode);
+    if (scannedCode == null || scannedCode.isEmpty || !mounted) return;
+
+    setState(() {
+      _searchMode = SearchMode.code;
+    });
+    _controller.text = scannedCode.replaceFirst(RegExp(r'^#+'), '');
+    _lookupCode(scannedCode);
+
+    if (!AppSettings.openTagAutomatically.value) return;
+
+    final cleaned = scannedCode.trim().toUpperCase().replaceFirst(
+      RegExp(r'^#+'),
+      '',
+    );
+    final matchedKey = _findBestTagMatch('#$cleaned');
+    if (matchedKey == null) return;
+
+    final tag = _tags[matchedKey]!;
+
+    if (AppSettings.openSingleAttachment.value && tag.items.length == 1) {
+      await _openTagDetail(tag, autoOpenSingleItem: true);
+    } else {
+      await _openTagDetail(tag);
     }
   }
 
@@ -272,12 +289,16 @@ class _LookupScreenState extends State<LookupScreen> {
     _saveBin();
   }
 
-  Future<void> _openTagDetail(RogerTag tag) async {
+  Future<void> _openTagDetail(
+    RogerTag tag, {
+    bool autoOpenSingleItem = false,
+  }) async {
     await Navigator.push<void>(
       context,
       MaterialPageRoute(
         builder: (_) => TagDetailScreen(
           tag: tag,
+          autoOpenSingleItem: autoOpenSingleItem,
           onSave: _saveTags,
           onDeleteTag: () async {
             await _deleteTag(tag.code);
