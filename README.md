@@ -45,6 +45,7 @@ rogertag/
 │   │   ├── backup_service.dart                   # Export/Restore engine for tags, binned items, attachments as .zip file
 │   │   └── media_file_service.dart               # Multi/single file picking, local storage, cleanup, & URL launcher
 │   └── widgets/
+│       ├── animations.dart                       # Reusable animations for UI
 │       ├── confirm_delete_dialog.dart            # Reusable delete confirmation dialog
 │       ├── floating_action_pill.dart             # Floating pill widget at the bottom
 │       └── local_video_player_dialog.dart        # In-app dialog for playing local video attachments
