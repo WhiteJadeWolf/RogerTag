@@ -20,6 +20,7 @@ class TagDetailScreen extends StatefulWidget {
   final void Function(MediaItem item) onMoveItemToBin;
   final void Function(String newTitle) onRenameTag;
   final VoidCallback onToggleFavorite;
+  final bool autoOpenSingleItem;
 
   const TagDetailScreen({
     super.key,
@@ -29,6 +30,7 @@ class TagDetailScreen extends StatefulWidget {
     required this.onMoveItemToBin,
     required this.onRenameTag,
     required this.onToggleFavorite,
+    this.autoOpenSingleItem = false,
   });
 
   @override
@@ -38,6 +40,48 @@ class TagDetailScreen extends StatefulWidget {
 class _TagDetailScreenState extends State<TagDetailScreen> {
   final Set<MediaItem> _deletingItems = {};
   final _addIconKey = GlobalKey<NudgeIconState>();
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.autoOpenSingleItem && widget.tag.items.length == 1) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        _openItem(widget.tag.items.first);
+      });
+    }
+  }
+
+  void _openItem(MediaItem item) {
+    final isNote = item.type == 'note';
+    if (isNote) return;
+
+    final isImage = item.type == 'image';
+    final isVideo =
+        item.type == 'video' &&
+        !item.value.startsWith('http://') &&
+        !item.value.startsWith('https://');
+    final isLocalDoc =
+        item.type == 'document' &&
+        !item.value.startsWith('http://') &&
+        !item.value.startsWith('https://');
+
+    if (isImage) {
+      _showImagePreview(item.label, item.value);
+    } else if (isVideo) {
+      showDialog(
+        context: context,
+        useSafeArea: false,
+        builder: (_) =>
+            LocalVideoPlayerDialog(label: item.label, videoPath: item.value),
+      );
+    } else if (isLocalDoc) {
+      OpenFilex.open(item.value);
+    } else {
+      openExternalUrl(context, item.value);
+    }
+  }
+
   void _showImagePreview(String label, String imagePath) {
     final file = File(imagePath);
     if (!file.existsSync()) {
@@ -1002,23 +1046,7 @@ class _TagDetailScreenState extends State<TagDetailScreen> {
                                 ),
                               ],
                             ),
-                            onTap: isNote
-                                ? null
-                                : isImage
-                                ? () =>
-                                      _showImagePreview(item.label, item.value)
-                                : isVideo
-                                ? () => showDialog(
-                                    context: context,
-                                    useSafeArea: false,
-                                    builder: (_) => LocalVideoPlayerDialog(
-                                      label: item.label,
-                                      videoPath: item.value,
-                                    ),
-                                  )
-                                : isLocalDoc
-                                ? () => OpenFilex.open(item.value)
-                                : () => openExternalUrl(context, item.value),
+                            onTap: isNote ? null : () => _openItem(item),
                           ),
                         ),
                       ),
