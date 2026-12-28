@@ -35,6 +35,7 @@ rogertag/
 │   ├── screens/
 │   │   ├── bin_screen.dart                       # 30-day Bin for restoring or permanently deleting tags/items
 │   │   ├── font_settings_screen.dart             # Font choice screen
+│   │   ├── how_to_use.dart                       # Guide for users
 │   │   ├── image_viewer_screen.dart              # In-app image viewer
 │   │   ├── lookup_screen.dart                    # Home screen, fuzzy matcher, persistence, & tag creation
 │   │   ├── scanner_screen.dart                   # Camera preview and ML Kit OCR scanning flow
@@ -113,6 +114,6 @@ flutter run
 - App font selection ✅
 - Improve UI animations ✅
 - Add an 'Open Tag automatically' and a 'Open attachment' button (if tag contains single attachment) ✅
-- Add a 'How to use' screen 🟡
+- Add a 'How to use' screen ✅
 - Add app version at the bottom right of settings 🟡
 - Add app icon and splash screen 🟡
