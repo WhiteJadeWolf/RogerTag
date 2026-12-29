@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../core/app_settings.dart';
+import '../services/media_file_service.dart';
 
 import 'theme_settings_screen.dart';
 import 'font_settings_screen.dart';
@@ -272,7 +274,7 @@ class SettingsScreen extends StatelessWidget {
             Card(
               child: ListTile(
                 leading: Icon(
-                  Icons.info_outline_rounded,
+                  Icons.help_outline_rounded,
                   color: colorScheme.primary,
                 ),
                 title: Text(
@@ -294,6 +296,102 @@ class SettingsScreen extends StatelessWidget {
                   context,
                   MaterialPageRoute(builder: (_) => const HowToUseScreen()),
                 ),
+              ),
+            ),
+            const SizedBox(height: 12),
+            Card(
+              child: Column(
+                children: [
+                  ListTile(
+                    leading: Icon(
+                      Icons.code_rounded,
+                      color: colorScheme.primary,
+                    ),
+                    title: Text(
+                      'Contribute',
+                      style: TextStyle(
+                        color: colorScheme.primary,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                    subtitle: Text(
+                      'View source on GitHub',
+                      style: TextStyle(color: colorScheme.onSurfaceVariant),
+                    ),
+                    trailing: Icon(
+                      Icons.open_in_new_rounded,
+                      size: 18,
+                      color: colorScheme.onSurfaceVariant,
+                    ),
+                    onTap: () => openExternalUrl(
+                      context,
+                      'https://github.com/WhiteJadeWolf/RogerTag',
+                    ),
+                  ),
+                  Divider(
+                    height: 15,
+                    indent: 16,
+                    endIndent: 16,
+                    color: colorScheme.outlineVariant,
+                  ),
+                  ListTile(
+                    leading: Icon(
+                      Icons.forum_outlined,
+                      color: colorScheme.primary,
+                    ),
+                    title: Text(
+                      'Contact me',
+                      style: TextStyle(
+                        color: colorScheme.primary,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                    subtitle: Text(
+                      'rogertag.dev@gmail.com',
+                      style: TextStyle(color: colorScheme.onSurfaceVariant),
+                    ),
+                    trailing: Icon(
+                      Icons.open_in_new_rounded,
+                      size: 18,
+                      color: colorScheme.onSurfaceVariant,
+                    ),
+                    onTap: () async {
+                      final uri = Uri(
+                        scheme: 'mailto',
+                        path: 'rogertag.dev@gmail.com',
+                        query:
+                            'subject=${Uri.encodeComponent('RogerTag Feedback')}',
+                      );
+                      await launchUrl(
+                        uri,
+                        mode: LaunchMode.externalApplication,
+                      );
+                    },
+                  ),
+                  Divider(
+                    height: 15,
+                    indent: 16,
+                    endIndent: 16,
+                    color: colorScheme.outlineVariant,
+                  ),
+                  ListTile(
+                    leading: Icon(
+                      Icons.info_outline_rounded,
+                      color: colorScheme.primary,
+                    ),
+                    title: Text(
+                      'App Version',
+                      style: TextStyle(
+                        color: colorScheme.primary,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                    subtitle: Text(
+                      AppSettings.appVersion,
+                      style: TextStyle(color: colorScheme.onSurfaceVariant),
+                    ),
+                  ),
+                ],
               ),
             ),
           ],

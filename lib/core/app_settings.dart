@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:package_info_plus/package_info_plus.dart';
+
 import '../appearance/app_themes.dart';
 import '../appearance/app_fonts.dart';
 
@@ -7,6 +9,8 @@ export '../appearance/app_themes.dart';
 export '../appearance/app_fonts.dart';
 
 class AppSettings {
+  static String appVersion = '';
+
   static const String _themeKey = 'rogertag_theme_id';
   static const String _reduceAnimationsKey = 'rogertag_reduce_animations';
   static const _fixAppTitleKey = 'fix_app_title_font';
@@ -45,6 +49,8 @@ class AppSettings {
 
   static Future<void> load() async {
     final prefs = await SharedPreferences.getInstance();
+    final info = await PackageInfo.fromPlatform();
+    appVersion = 'v${info.version} (${info.buildNumber})';
     reduceAnimations.value = prefs.getBool(_reduceAnimationsKey) ?? false;
     extendedUiMode.value = prefs.getBool(_extendedKey) ?? false;
     openTagAutomatically.value = prefs.getBool(_openTagAutoKey) ?? false;

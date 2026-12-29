@@ -75,6 +75,7 @@ rogertag/
 - `path_provider` — permanent local storage directories for attached media
 - `fc_native_video_thumbnail` — generating and caching local video preview thumbnails
 - `path` — cross-platform file path joining (used for the video_thumbs/ cache directory)
+- `package_info_plus` — reading app version and build metadata dynamically from 'pubspec.yaml'
 
 ## Getting Started
 
@@ -115,5 +116,5 @@ flutter run
 - Improve UI animations ✅
 - Add an 'Open Tag automatically' and a 'Open attachment' button (if tag contains single attachment) ✅
 - Add a 'How to use' screen ✅
-- Add app version at the bottom right of settings 🟡
+- Add app version, contact me, and source code link ✅
 - Add app icon and splash screen 🟡
