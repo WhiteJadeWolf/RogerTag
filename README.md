@@ -117,4 +117,4 @@ flutter run
 - Add an 'Open Tag automatically' and a 'Open attachment' button (if tag contains single attachment) ✅
 - Add a 'How to use' screen ✅
 - Add app version, contact me, and source code link ✅
-- Add app icon and splash screen 🟡
+- Add app icon and splash screen ✅
