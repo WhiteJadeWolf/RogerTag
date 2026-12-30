@@ -376,6 +376,38 @@ class SettingsScreen extends StatelessWidget {
                   ),
                   ListTile(
                     leading: Icon(
+                      Icons.coffee_rounded,
+                      color: colorScheme.primary,
+                    ),
+                    title: Text(
+                      'Support me',
+                      style: TextStyle(
+                        color: colorScheme.primary,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                    subtitle: Text(
+                      'Buy me a coffee',
+                      style: TextStyle(color: colorScheme.onSurfaceVariant),
+                    ),
+                    trailing: Icon(
+                      Icons.open_in_new_rounded,
+                      size: 18,
+                      color: colorScheme.onSurfaceVariant,
+                    ),
+                    onTap: () => openExternalUrl(
+                      context,
+                      'https://ko-fi.com/whitejadewolf',
+                    ),
+                  ),
+                  Divider(
+                    height: 15,
+                    indent: 16,
+                    endIndent: 16,
+                    color: colorScheme.outlineVariant,
+                  ),
+                  ListTile(
+                    leading: Icon(
                       Icons.info_outline_rounded,
                       color: colorScheme.primary,
                     ),
