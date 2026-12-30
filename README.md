@@ -24,6 +24,8 @@ RogerTag is a free, open-source, local-first (study-aid) application that links 
   - [iOS](#ios)
 - [Contributors](#contributors)
 
+[![Ko-fi](https://img.shields.io/badge/Ko--fi-Support%20RogerTag-F5DABF?style=for-the-badge&logo=kofi&logoColor=1E1E1E)](https://ko-fi.com/WhiteJadeWolf)
+
 ## About
 
 RogerTag bridges physical notes, sheets and workspaces with your digital files. Create a tag in the app, write its unambiguous 4-character `#` code on paper, and scan it anytime with your camera to jump straight to its attached media, documents, notes, or links. All OCR processing and data storage happen entirely on your device.
