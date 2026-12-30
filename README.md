@@ -205,7 +205,7 @@ dart run flutter_native_splash:create
 - Add a 'How to use' screen ✅
 - Add app version, contact me, and source code link ✅
 - Add app icon and splash screen ✅
-- Publish on application stores (Google Play Store, App Store, F-Droid, Orion) 🟡
+- Publish on application stores (Google Play Store, App Store) 🟡
 - IOS release 🟡
 
 ## Contributing
