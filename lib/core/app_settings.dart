@@ -50,7 +50,7 @@ class AppSettings {
   static Future<void> load() async {
     final prefs = await SharedPreferences.getInstance();
     final info = await PackageInfo.fromPlatform();
-    appVersion = 'v${info.version} (${info.buildNumber})';
+    appVersion = 'v${info.version}';
     reduceAnimations.value = prefs.getBool(_reduceAnimationsKey) ?? false;
     extendedUiMode.value = prefs.getBool(_extendedKey) ?? false;
     openTagAutomatically.value = prefs.getBool(_openTagAutoKey) ?? false;
