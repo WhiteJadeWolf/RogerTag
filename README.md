@@ -1,6 +1,6 @@
 # <img src="assets/logo/RogerTag_curved_1024.png" alt="RogerTag logo" width="48" align="absmiddle" />  RogerTag
 
-[GitHub](https://github.com/WhiteJadeWolf/RogerTag) • [Releases](https://github.com/WhiteJadeWolf/RogerTag/releases/latest) • [Issues](https://github.com/WhiteJadeWolf/RogerTag/issues)
+[GitHub](https://github.com/WhiteJadeWolf/RogerTag) • [Releases](https://github.com/WhiteJadeWolf/RogerTag/releases/latest) • [Issues](https://github.com/WhiteJadeWolf/RogerTag/issues) • [Contributing](CONTRIBUTING.md)
 
 RogerTag is a free, open-source, local-first study-aid application that links handwritten short codes on physical paper notes to digital media — including local photos & videos, links, documents, and text notes — with no internet connection or cloud account required.
 
@@ -210,7 +210,7 @@ dart run flutter_native_splash:create
 
 ## Contributing
 
-Contributions are welcome! Whether it's a bug fix, UI polish, or a new feature idea, feel free to get involved.
+Contributions are welcome! Whether it's a bug fix, UI polish, or a new feature idea, feel free to get involved. Read the [Contributing Guide](CONTRIBUTING.md) for setup steps, project layout, and pull request guidelines.
 
 ### Bug Fixes and Improvements
 
