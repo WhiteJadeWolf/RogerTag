@@ -72,7 +72,11 @@ class RogerTagApp extends StatelessWidget {
                 disableAnimations:
                     disableAnimations || mediaQuery.disableAnimations,
               ),
-              child: child ?? const SizedBox.shrink(),
+              child: GestureDetector(
+                onTap: () => FocusManager.instance.primaryFocus?.unfocus(),
+                behavior: HitTestBehavior.translucent,
+                child: child ?? const SizedBox.shrink(),
+              ),
             );
           },
         );
