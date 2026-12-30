@@ -36,6 +36,20 @@ android {
             )
         }
     }
+
+    applicationVariants.all {
+        val variant = this
+        outputs.all {
+            val output = this as com.android.build.gradle.internal.api.BaseVariantOutputImpl
+            val abiFilter = output.getFilter(com.android.build.OutputFile.ABI)
+            val versionName = variant.versionName ?: "1.0.0"
+            output.outputFileName = if (abiFilter != null) {
+                "RogerTag-v$versionName-$abiFilter.apk"
+            } else {
+                "RogerTag-v$versionName.apk"
+            }
+        }
+    }
 }
 
 kotlin {
