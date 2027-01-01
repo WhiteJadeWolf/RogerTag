@@ -50,6 +50,8 @@ RogerTag bridges physical notes, sheets and workspaces with your digital files. 
 <p align="left">
   <img width="250" alt="rt_home" src="https://github.com/user-attachments/assets/f4005475-6c84-4ad4-90e7-826f64efd3ee" />
   &nbsp;&nbsp;
+  <img width="250" alt="rt_scanner" src="https://github.com/user-attachments/assets/5ea38795-64c8-4e84-a48d-2505e2a3a761" />
+  &nbsp;&nbsp;
   <img width="250" alt="rt_tag" src="https://github.com/user-attachments/assets/31418dc6-23da-4ab5-8bf1-5b5069cacc7c" />
 </p>
 
