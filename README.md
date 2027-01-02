@@ -236,10 +236,10 @@ Run these commands from the project root to build release binaries.
 
 ### Android
 
-Traditional APK
+Traditional APKs
 
 ```bash
-flutter build apk
+flutter build apk --split-per-abi
 ```
 
 AppBundle for Google Play
